@@ -8,7 +8,9 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (email: string, password: string, name: string, organization: string) => Promise<{ success: boolean; error?: string }>;
+  register: (email: string, password: string, name: string, organization: string) => Promise<{ success: boolean; error?: string; needsCode?: boolean }>;
+  verifySignupCode: (email: string, code: string, organization: string) => Promise<{ success: boolean; error?: string }>;
+  resendSignupCode: (email: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -106,7 +108,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     password: string,
     name: string,
     organization: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; error?: string; needsCode?: boolean }> => {
     try {
       const redirectUrl = `${window.location.origin}/`;
       
@@ -123,10 +125,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       });
 
       if (error) {
-        return { success: false, error: error.message };
+        const closed = /signups? not allowed|signup is disabled/i.test(error.message);
+        return { success: false, error: closed ? 'New accounts are not open yet. The administrator must set up email first.' : error.message };
       }
 
-      // Auto-confirm is enabled, so user should be signed in
+      // Email must be verified with the 6-digit code first (no session yet).
+      if (!data.session) {
+        return { success: true, needsCode: true };
+      }
       if (data.user) {
         // Create user settings
         await supabase.from('user_settings').insert({
@@ -143,6 +149,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const verifySignupCode = async (email: string, code: string, organization: string): Promise<{ success: boolean; error?: string }> => {
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'signup' });
+    if (error || !data.user) {
+      return { success: false, error: 'The code is wrong or has expired. Request a new code.' };
+    }
+    await supabase.from('user_settings').insert({
+      email_id: email,
+      org_name: organization,
+      user_id: data.user.id,
+      notification_level: 'all'
+    });
+    return { success: true };
+  };
+  const resendSignupCode = async (email: string): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.resend({ type: 'signup', email });
+    return error ? { success: false, error: error.message } : { success: true };
+  };
   const logout = async () => {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) console.error('Logout error:', error);
@@ -152,15 +175,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const resetPassword = async (email: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      // Check if user exists using the auth admin API via RPC
-      // We use a security definer function to bypass RLS
-      const { data: userExists } = await supabase
-        .rpc('check_user_exists', { p_email: email });
-
-      if (!userExists) {
-        return { success: false, error: 'No account found with this email address.' };
-      }
-
+      // Never tell whether an account exists; the same message is shown either way.
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`
       });
@@ -202,6 +217,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         register,
         logout,
         resetPassword,
+      verifySignupCode,
+      resendSignupCode,
         updatePassword
       }}
     >

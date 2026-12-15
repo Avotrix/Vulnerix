@@ -15,13 +15,15 @@ import { validatePassword, PasswordRuleStatus } from "@/utils/passwordValidator"
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { login, register } = useAuth();
+  const { login, register, verifySignupCode, resendSignupCode } = useAuth();
   const { toast } = useToast();
   
   const [isLogin, setIsLogin] = useState(searchParams.get('mode') !== 'register');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   
   const [formData, setFormData] = useState({
     email: '',
@@ -70,6 +72,9 @@ const AuthPage = () => {
             description: "You've successfully logged in.",
           });
           navigate('/dashboard');
+        } else if ((result.error || '').toLowerCase().includes('not confirmed')) {
+          setPendingEmail(formData.email);
+          toast({ title: "Verify your email", description: "Enter the 6-digit code we sent, or request a new one." });
         } else {
           toast({
             title: "Login failed",
@@ -106,7 +111,10 @@ const AuthPage = () => {
           formData.organization
         );
         
-        if (result.success) {
+        if (result.success && result.needsCode) {
+          setPendingEmail(formData.email);
+          toast({ title: "Check your email", description: "We sent a 6-digit code to verify your email." });
+        } else if (result.success) {
           toast({
             title: "Account created!",
             description: "Welcome to Vulnerix. Let's secure your stack.",
@@ -130,6 +138,56 @@ const AuthPage = () => {
       setIsLoading(false);
     }
   };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingEmail || !/^\d{6}$/.test(code.trim())) {
+      toast({ title: "Enter the 6-digit code", variant: "destructive" });
+      return;
+    }
+    setIsLoading(true);
+    const r = await verifySignupCode(pendingEmail, code, formData.organization);
+    setIsLoading(false);
+    if (r.success) {
+      toast({ title: "Email verified", description: "Welcome to Vulnerix. Let's secure your stack." });
+      navigate('/dashboard');
+    } else {
+      toast({ title: "Verification failed", description: r.error, variant: "destructive" });
+    }
+  };
+
+  const handleResend = async () => {
+    if (!pendingEmail) return;
+    const r = await resendSignupCode(pendingEmail);
+    toast(r.success
+      ? { title: "Code sent", description: "A new 6-digit code is on its way." }
+      : { title: "Could not send a new code", description: r.error, variant: "destructive" });
+  };
+
+  if (pendingEmail) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-8">
+        <form onSubmit={handleVerify} className="max-w-sm w-full space-y-5">
+          <div className="flex items-center gap-2">
+            <img src={vulnerixLogo} alt="Vulnerix Logo" className="h-10 w-10" />
+            <span className="text-2xl font-display font-bold text-foreground">Vulnerix</span>
+          </div>
+          <h1 className="text-2xl font-display font-bold text-foreground">Verify your email</h1>
+          <p className="text-muted-foreground">Enter the 6-digit code sent to {pendingEmail}. It is valid for 10 minutes.</p>
+          <div className="space-y-2">
+            <Label htmlFor="code">Verification code</Label>
+            <Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456"
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
+          </div>
+          <Button type="submit" className="w-full" disabled={isLoading}>{isLoading ? 'Verifying...' : 'Verify'}</Button>
+          <div className="flex justify-between text-sm">
+            <button type="button" className="text-primary hover:underline" onClick={handleResend}>Send a new code</button>
+            <button type="button" className="text-muted-foreground hover:underline" onClick={() => { setPendingEmail(null); setCode(''); }}>Back</button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex">

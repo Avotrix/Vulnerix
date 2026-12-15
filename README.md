@@ -1,325 +1,351 @@
 
 <p align="center">
-  <img width="700" height="259" alt="Untitled design (36)" src="https://github.com/user-attachments/assets/e6b414d0-b73f-45f0-b40c-54922559d0f9" />
+  <img width="700" height="259" alt="Vulnerix" src="https://github.com/user-attachments/assets/e6b414d0-b73f-45f0-b40c-54922559d0f9" />
 </p>
-
 
 # What is Vulnerix?
 
-Vulnerix is an Opensource Vulnerability intelligence and reporting platform that matches your tech stack against CVE's of NVD and CERT-IN advisories and surfaces actionable security insights.
+Vulnerix is an open-source vulnerability intelligence and reporting platform. It matches your tech stack against NVD CVEs and CERT-In advisories and tells you, by email and on a dashboard, which of your products and versions are affected.
 
+Open source gave us the foundation. This is our way of giving back, built for Indian MSMEs.
+* Maps your tech stack against NVD and CERT-In advisories
+* Dashboard and email alerts for MSMEs and MSSPs
+* Free, open source, community driven
 
-Open source gave us the foundation. This is our way of giving back — built for Indian MSMEs. 🙏 India First 🇮🇳 
-* 🔍 Maps your tech stack against NVD & CERT-IN advisories
-* 📊 Real-time dashboard + alerts for MSMEs & MSSPs
-* 💡 Free. Open Source. Community-driven.
-
-
-# why we build it?
-
-It started with a client conversation.
-One of our long-standing clients — a cloud-first organization running their entire operations on SaaS and cloud applications — came to us with a simple ask:
-
-> "We're on your SIEM & SOC. We're trying to stay ISO 27001 compliant and meet SEBI & RBI guidelines, yet we're not willing to stack another VA scanner on top of our existing spend just to get a timely heads-up on CVEs. There has to be a smarter way. Can you think of something for us?"
-
-They weren't asking for a complex enterprise scanner — they just didn't want yet another tool. They wanted something simple, timely, and relevant to their stack.
-We looked around. Nothing quite fit.
-So we built it ourselves.
-
-# ???? What's New in v2.0.0
-
-This release adds AI-powered remediation, smarter matching, and finer control over alerts.
-
-## AI Remediation (Bring Your Own AI Key)
-* Every advisory can generate an AI-written fix on demand ??? shown right inside the advisory tile.
-* Three clear sections: **Why it is vulnerable**, **Impact**, and **Fix** (short, actionable steps).
-* Works with your own provider key ??? **Groq** and **OpenRouter** supported. Keys are stored **encrypted** server-side and never exposed to the browser (one key per provider, switchable from Settings).
-* Smart fix handling: if a fixed version exists, it shows the exact upgrade path (e.g. "you are on 7.2.8, upgrade to 7.2.11"); if there is no fix yet, it shows the "vulnerable up to and including" version and safe interim guidance (vendor advisory, backup, test in staging).
-* Responses are cached per CVE + version + provider, so repeat views are instant.
-
-## Smarter, Lighter CVE Matching Engine
-* **Incremental matching**: scheduled runs match only newly added/updated CVEs (watermark-based) instead of rescanning the whole database every time ??? much faster and lighter on resources.
-* **Instant match on tech-stack change**: adding, editing, or uploading a tech stack immediately matches that entry against the full CVE database (no waiting for the next cycle).
-* Indexed NVD matching for fast lookups even as the CVE database grows.
-
-## Notification Controls
-* **All-clear email toggle**: customers can now turn off the daily "reassurance" email and receive emails **only** when there are matching CVEs ??? still respecting their chosen schedule (immediate / daily / weekly) and severity thresholds.
-* Severity-based filtering and per-schedule digests (immediate, daily, weekly).
-
-## Dual-Source Intelligence
-* Continuous matching against both the **National Vulnerability Database (NVD)** and **CERT-In** advisories.
-
-## Admin & Observability
-* **System Logs** in the admin Audit view: daily NVD and CERT-In run results (with previous/new run status), plus mail, refresh, and AI errors ??? all shown in readable IST timestamps.
-* System Health panel for database, auth, edge functions, and RLS status.
-
-## Dashboard & Advisories
-* Dashboard shows live risk level and recent activity.
-* Advisories page defaults to the **last 7 days** for focus, with full history available on demand.
+Version: **2.0.1**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-# Demo
+# Install
 
+One installer for Linux and Windows. It asks all its questions at the start (more only if you set up mail now) and then does everything else on its own.
 
-https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
+**You run 3 things:** unzip, start the installer, log in with the admin account it created. Nothing else is manual.
 
+## Before you start
 
-## Architecture
+| You need | Linux server | Windows PC |
+|---|---|---|
+| Operating system | Ubuntu 22.04+ or Debian 12+ | Windows 10 / 11 |
+| Docker | Docker Engine + Compose plugin | Docker Desktop (running) |
+| Git | `apt install git` | Git for Windows |
+| Python 3.8+ | `apt install python3 python3-venv` | python.org installer, tick "Add python.exe to PATH" |
+| Hardware | 4 GB RAM, 20 GB free disk | same |
+| Database | Postgres 17 (comes with Supabase v0.7.2, nothing to install) | same |
+| **NVD API key** | **required** | **required** |
 
-```
-NVD API ──► nvd_fetcher.py ──────────────────────┐
-                                                   ▼
-CERT-IN ──► daily_cert_extract.py ──► cert_in_cves table
-         └► cert_in_past_data_extract.py           │
-                                                   ▼
-Frontend (React) ──► tech_stack table ──► cve-engine (Edge Function)
-                                               │
-                                    nvd_cves ──┤
-                                  cert_in_cves ┘
-                                               │
-                                               ▼
-                                   tech_stack_results ──► Dashboard
-```
-## Future Roadmap
-- Introduce Remediation steps using AI (BYOK)
-- Integrate CISA-KEV Feeds
-- Develop webhook, more notification channels
-- Automatic tech stack updation
- 
-## Prerequisites
+**NVD API key is required.** Without it no CVE is downloaded and nothing is ever matched. It is free: request it at https://nvd.nist.gov/developers/request-an-api-key. The key arrives by email within a few minutes. The installer checks the key with NVD; a wrong key is asked again.
 
-- Docker Desktop
-- Python 3.8+
-- Node.js 18+
-- NVD API key — [register here](https://nvd.nist.gov/developers/request-an-api-key)
+**The first CVE download takes time.** After the install finishes, the first download of CVEs runs in the background for about **15-45 minutes** (more years = longer; NVD can also be slow). You can log in and add your tech stack meanwhile. Matches appear when the download is done.
 
-## Quick Start
+Ports used: **8080** (web app), **8000** and **8443** (API), **5433** (database, this machine only).
+- The installer tests every port first (also Windows reserved port ranges). If 8080 or 8000 is taken by another program, the question already suggests the next free port; press Enter to take it.
+- 8443 and 5433 are not asked: if they are taken, the next free port is used automatically and saved.
+- Ports used by this Vulnerix install itself (re-running the installer) are kept.
 
-### 1. Start Supabase
+**Older installs are handled automatically.** If an incomplete or different-version Supabase copy is in the Supabase folder, the installer stops it and renames the folder to `supabase.old-<date>` (nothing is deleted), then downloads a fresh copy. If that copy already holds a database, the installer asks first: Enter keeps it and upgrades Vulnerix on it, F moves it aside and starts with an empty database. Supabase containers left over from another folder are removed after you confirm. Re-running the installer on the same install keeps everything.
+
+## Linux
 
 ```bash
-cd Supabase/docker
-cp .env.example .env
-# Edit .env — set POSTGRES_PASSWORD, JWT_SECRET, SMTP credentials
-# IMPORTANT: Set SITE_URL to your frontend URL (used in password reset emails)
-#   - Local: SITE_URL=http://localhost
-#   - Server: SITE_URL=http://<your-server-ip>
-docker compose up -d
-```
-
-Supabase Studio will be available at `http://localhost:8000`
-Login: `supabase` / (your DASHBOARD_PASSWORD from .env)
-
-### 2. Run Database Migrations
-
-```bash
+sudo mkdir -p /opt/vulnerix && cd /opt/vulnerix
+sudo unzip /path/to/Vulnerix-v2.0.1.zip       # creates /opt/vulnerix/Vulnerix
 cd Vulnerix
-python setup_db.py --dry-run   # verify DB connection first
-python setup_db.py             # run all migrations + grants
+sudo bash install.sh
 ```
 
-This runs all SQL migrations in order and sets up the required table ownership and grants automatically. Migrations are idempotent — safe to re-run on existing databases (already-applied migrations will be skipped).
+## Windows (PowerShell)
 
-### 3. Configure Environment
-
-```bash
-cd Vulnerix
-cp .env.example .env
-# Edit .env — fill in your NVD_API_KEY, POSTGRES_PASSWORD, Supabase keys
-```
-
-### 4. Install Python Dependencies
-
-```bash
-pip install -r Vulnerix/requirements.txt
-```
-
-### 5. Fetch NVD Data
-
-```bash
-# Dry run to validate config
-python Vulnerix/nvd_fetcher.py --dry-run
-
-# Fetch CVEs (NVD_START_YEAR from .env, e.g. 2021)
-python Vulnerix/nvd_fetcher.py
-```
-
-This takes ~10-20 minutes for a full year. Progress is shown per 90-day window.
-
-### 6. Fetch CERT-IN Data
-
-```bash
-# One-time historical fetch (use --limit for testing)
-python Vulnerix/cert_in_past_data_extract.py --start-year 2026 --limit 100
-
-# Daily incremental (run via cron/task scheduler)
-python Vulnerix/daily_cert_extract.py
-```
-
-### 7. Deploy Edge Functions
-
-```bash
-# Linux — from the Vulnerix directory
-chmod +x deploy-functions.sh
-./deploy-functions.sh
-
-# Deploy a single function
-./deploy-functions.sh cve-engine
-```
+Start Docker Desktop first and wait until it shows "Engine running". Then in PowerShell:
 
 ```powershell
-# Windows — from the Vulnerix directory
-.\deploy-functions.ps1
-
-# Deploy a single function
-.\deploy-functions.ps1 cve-engine
+mkdir C:\Vulnerix ; cd C:\Vulnerix
+Expand-Archive C:\path\to\Vulnerix-v2.0.1.zip -DestinationPath C:\Vulnerix   # creates C:\Vulnerix\Vulnerix
+cd C:\Vulnerix\Vulnerix
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-### 8. Configure Edge Function Environment Variables
+## What the installer asks
 
-The edge functions (especially `send-email`) need environment variables that must be passed through `docker-compose.yml`. The Supabase `.env` file alone is not enough — you must explicitly map the vars into the `supabase-edge-functions` container.
+All questions come at the start. After the last answer the install runs on its own (10-20 minutes) and you can walk away.
 
-Add the following `environment:` block to the `supabase-edge-functions` service in `Supabase/docker/docker-compose.yml`:
+| # | Question | Press Enter for | Other answers |
+|---|---|---|---|
+| 1 | Web app port | 8080 | any free port number |
+| 2 | API port | 8000 | any free port number |
+| 3 | Web address users will open | this machine on the network, e.g. `http://192.168.1.10:8080` | `L` = this computer only (`http://localhost:8080`), or a full address like `https://vulnerix.yourcompany.com` |
+| 4 | Admin email | the saved value on a re-run | **required**. The installer creates this account; it is the only account created without an email code |
+| 4a | Admin password | - | asked only when the admin account does not exist yet. 12+ characters with uppercase, lowercase, a digit and a special character; shown while typing, not saved in any file |
+| 5 | NVD API key | **cannot be skipped**: the installer does not go on until NVD accepts the key. Shown on screen so you can see what you paste. Paste with a right-click, then press Enter. A key looks like `12345678-ABCD-1234-ABCD-1234567890AB` (with hyphens) | |
+| 6 | First CVE year | two years back | 2019 up to this year; the installer shows the size and time first |
+| 7 | Set up email now? | No | Yes: the mail questions follow (see Email). Without mail nobody can sign up; only the admin account works |
+| 8 | Keep Supabase Studio running? | No (stopped) | Yes keeps the database admin web page running (see Supabase Studio) |
 
-```yaml
-  supabase-edge-functions:
-    container_name: supabase-edge-functions
-    image: supabase/edge-runtime:v1.71.2
-    restart: unless-stopped
-    volumes:
-      - ./volumes/functions:/home/deno/functions:Z
-    environment:
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT}
-      SMTP_USER: ${SMTP_USER}
-      SMTP_PASS: ${SMTP_PASS}
-      SUPABASE_URL: http://kong:8000
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
-      EXTRA_ALLOWED_ORIGINS: ${EXTRA_ALLOWED_ORIGINS:-}
+First CVE download, rough size and time (shown by the installer for your choice):
+
+| From | CVEs | Disk | Time |
+|---|---|---|---|
+| this year only | ~100,000 | ~410 MB | ~10 min |
+| two years back (default) | ~190,000 | ~770 MB | ~20 min |
+| 2019 | ~300,000 | ~1.2 GB | ~30+ min |
+
+Older years can be added later (see "Common changes").
+
+Every answer is checked on the spot: a wrong value (text instead of a number, an address without `http://`, a bad email, a year out of range, a port in use) is refused and asked again. Mail logins are tested immediately. The installer stops only on a real problem (Docker not running, invalid NVD key you do not want to re-enter) and tells you what to fix. Run it again after fixing; finished steps are skipped and saved settings are offered as defaults.
+
+## Mail questions (only if you answered Yes to question 7)
+
+| # | Question | Press Enter for |
+|---|---|---|
+| 8 | Which mail service: 1 Gmail, 2 Microsoft 365 Graph, 3 Microsoft 365 SMTP, 4 other SMTP, 5 no mail | 5 (no mail) |
+| 9 | Sender email address | - |
+| 10 | Where contact-form / demo-request mails go | the sender address |
+| 11 | Sender name shown in mails | Vulnerix |
+| 12+ | Gmail / SMTP: host, port, username, password. Graph: tenant ID, client ID, client secret | host and port are pre-filled for Gmail and Microsoft 365 |
+
+Before the mail questions the installer shows what to prepare for the chosen service (see Email below). The login is tested right away.
+
+With mail set up, signup is open and every new user must enter the 6-digit code from the verification mail (valid 10 minutes).
+
+## What the installer does (after the questions)
+
+| Step | What happens | Time |
+|---|---|---|
+| 1 | Checks Docker, Docker Compose, Git, Python; moves an older Supabase copy aside, removes clashing old containers (asks first) | seconds |
+| 2 | The questions above | your time |
+| 3 | Downloads Supabase self-hosted (tag `self-hosted/v0.7.2`) next to the Vulnerix folder | 1 min |
+| 4 | Creates new secrets for Supabase (never the public demo keys) and writes the Supabase `.env` | seconds |
+| 5 | Starts Supabase (database, API, auth, functions) and waits until it is healthy | 2-5 min |
+| 6 | Writes the Vulnerix `.env`, creates a Python environment (`.venv`) and installs the packages | 1 min |
+| 7 | Creates the database tables (`setup_db.py`) and the admin account (email already confirmed, admin role) | seconds |
+| 8 | Deploys the edge functions | seconds |
+| 9 | Builds and starts the web app | 2-5 min |
+| 10 | Schedules the jobs (cron on Linux, Task Scheduler on Windows) | seconds |
+| 11 | Mail: saves the settings, restarts mail services, sends a test mail (if chosen) | seconds |
+| 12 | Starts the first CVE download in the background and runs `check_install.py` | download runs on |
+
+At the end it prints the web address, the admin login, whether new users can sign up, where the progress log is, and the two settings files.
+
+If anything stops the installer, it prints `[STOP]` with what to fix. Fix it and run the same command again.
+
+## After the install
+
+1. Open the web address and log in with the admin email and the password you entered in the installer.
+2. Go to **Tech Stack** and add your products, for example vendor `fortinet`, product `fortios`, version `7.2.8`.
+3. Check the install any time:
+   - Linux: `sudo .venv/bin/python check_install.py`
+   - Windows: `.venv\Scripts\python check_install.py`
+
+**Signup rules.** Without mail, signup is closed: only the admin account works and no alert or password-reset mail is sent. After `configure_mail.py` sets up mail, signup opens and every new user confirms a 6-digit email code. Nobody, including the admin, can create an account that skips the code.
+
+---
+
+# Email (now or later)
+
+Run the mail setup any time. It asks a few questions, saves the values, restarts the two mail services and sends a test mail.
+
+- Linux: `cd /opt/vulnerix/Vulnerix && sudo python3 configure_mail.py`
+- Windows: `cd C:\Vulnerix\Vulnerix ; python configure_mail.py`
+
+What you need before choosing:
+
+| Choice | Prepare first | The installer asks |
+|---|---|---|
+| 1 Gmail | 2-Step Verification ON (myaccount.google.com/security), then an App Password at myaccount.google.com/apppasswords (16 characters; the normal Gmail password does not work). About 500 mails/day. | sender Gmail address, App Password |
+| 2 Microsoft 365 - Graph (recommended) | A licensed sender mailbox. Azure portal > App registrations > New registration > API permissions > Microsoft Graph > **Application** permission **Mail.Send** > **Grant admin consent**. Certificates & secrets > New client secret (copy the VALUE). | sender mailbox, Directory (tenant) ID, Application (client) ID, client secret |
+| 3 Microsoft 365 SMTP | Microsoft 365 admin center > Users > mailbox > Mail > Manage email apps > **Authenticated SMTP** ON. Security defaults / MFA may block it; then use Graph. | sender, password (server smtp.office365.com:587 is pre-filled) |
+| 4 Other SMTP | host, port (587 or 465), username, password from your provider | the same |
+| 5 No mail | nothing | nothing |
+
+The login (SMTP) or the app registration (Graph) is tested right away; if it fails you can re-enter the values or continue without mail. At the end a test mail goes to the contact address.
+
+The values are stored in the **Supabase .env** file (see the table below), block `SMTP_*`, `SMTP_FROM_EMAIL`, `CONTACT_TO`, `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`. Run `configure_mail.py` again to change them; you never need to edit the file by hand.
+
+Mail is used for: password reset, signup confirmation, vulnerability alerts and digests, contact form and demo requests (they go to `CONTACT_TO`).
+
+---
+
+# Where things are
+
+| What | Linux | Windows |
+|---|---|---|
+| Vulnerix app | `/opt/vulnerix/Vulnerix` | `C:\Vulnerix\Vulnerix` |
+| Supabase (database, API, auth) | `/opt/vulnerix/supabase/docker` | `C:\Vulnerix\supabase\docker` |
+| App settings (NVD key, admin email, URLs) | `/opt/vulnerix/Vulnerix/.env` | `C:\Vulnerix\Vulnerix\.env` |
+| Supabase settings (keys, passwords, mail) | `/opt/vulnerix/supabase/docker/.env` | `C:\Vulnerix\supabase\docker\.env` |
+| Logs | `/opt/vulnerix/Vulnerix/logs/` | `C:\Vulnerix\Vulnerix\logs\` |
+| First download progress | `logs/initial_load.log` | `logs\initial_load.log` |
+
+The two `.env` files hold passwords and keys. Do not share them and never commit them to git.
+
+## Supabase Studio
+
+Supabase Studio is a web page with full access to every table, protected by one shared password. The installer asks whether to keep it running (default: stopped).
+
+- Start: in the Supabase folder run `docker compose start studio`, then open the API address (e.g. `http://<server>:8000`), user `supabase`, password `DASHBOARD_PASSWORD` from the Supabase `.env`.
+- Stop again after use: `docker compose stop studio`.
+- On an internet-facing server do not expose it: open it through an SSH tunnel (`ssh -L 8000:127.0.0.1:8000 user@server`, then `http://localhost:8000`).
+
+---
+
+# Scheduled jobs
+
+| Job | When | What it does |
+|---|---|---|
+| Scheduler | every 5 minutes | sends due digest mails, re-matches tech stacks on the users' refresh schedule, applies the fetch times from Admin settings |
+| NVD daily | once a day (default 20:30 IST) | downloads new and changed CVEs, refreshes the learned product names |
+| CERT-In daily | once a day (default 19:30 IST) | downloads new CERT-In advisories |
+
+**Change the NVD / CERT-In time in Admin > Settings**, not in cron / Task Scheduler. The scheduler rewrites those two entries every 5 minutes from the Admin settings, so hand edits come back. Times are IST; the scheduler converts them to this machine's time zone.
+
+**Linux (cron, user root).** See: `sudo crontab -l`. Edit: `sudo crontab -e`. The installer adds:
+```
+*/5 * * * * cd /opt/vulnerix/Vulnerix && umask 077 && bash global_scheduler.sh >> logs/scheduler.log 2>&1
+<min> <hour> * * * cd /opt/vulnerix/Vulnerix && umask 077 && .venv/bin/python daily_cert_extract.py >> logs/cert_daily.log 2>&1
+<min> <hour> * * * cd /opt/vulnerix/Vulnerix && umask 077 && .venv/bin/python daily_nvd_extract.py >> logs/nvd_daily.log 2>&1
 ```
 
-Then add these to `Supabase/docker/.env`:
+**Windows (Task Scheduler).** Open Task Scheduler > Task Scheduler Library > folder **Vulnerix**: `Scheduler`, `NVD daily`, `CERT-IN daily`. They run while the Windows user who installed is logged in (Docker Desktop needs that too). Each runs a small file in `C:\Vulnerix\Vulnerix\tools\` (`run_scheduler.cmd`, `run_nvd_daily.cmd`, `run_cert_daily.cmd`).
 
-```env
-# SMTP (for send-email edge function)
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your-email@gmail.com
-SMTP_PASS=your-gmail-app-password
+---
 
-# Frontend origin (if not localhost) — comma-separated for multiple
-EXTRA_ALLOWED_ORIGINS=http://your-server-ip,https://your-domain.com
+# Common changes
+
+| I want to... | Do this |
+|---|---|
+| Add or change mail | run `configure_mail.py` (see Email) |
+| Give another user the admin role | Admin panel > Role Management (the user signs up and confirms the email code first) |
+| Change the server IP / web address / DNS name | see "Change the web address later" below |
+| Change the NVD key | edit `NVD_API_KEY` in the app `.env` |
+| Rebuild only the web app | Linux `sudo bash fe_build_deploy.sh`; Windows: run `.\install.ps1` again (it keeps your settings and rebuilds) |
+| Re-deploy the edge functions | Linux `sudo bash deploy-functions.sh`, Windows `.\deploy-functions.ps1` |
+| Load older CVE years | set `NVD_START_YEAR` in the app `.env`, then run Linux `sudo .venv/bin/python nvd_fetcher.py`, Windows `.venv\Scripts\python nvd_fetcher.py` |
+
+---
+
+# Change the web address later
+
+If you skipped the address at install time (Enter = this machine on the network, `L` = localhost) or the server gets a new IP or a DNS name:
+
+1. Run the installer again (Linux `sudo bash install.sh`, Windows `.\install.ps1`). All saved answers are offered as defaults; press Enter for them.
+2. At question 3 type the new address, for example `http://192.168.1.20:8080` or `https://vulnerix.yourcompany.com`. Or pass it directly: `--site-url https://vulnerix.yourcompany.com`.
+3. Behind a reverse proxy where the API has its own address, also pass `--api-url https://vulnerix.yourcompany.com/supabase-api`.
+
+The installer updates `SITE_URL`, `API_EXTERNAL_URL`, `SUPABASE_PUBLIC_URL` and the allowed redirect address in the Supabase `.env`, restarts Supabase, and rebuilds the web app with the new API address (it is written into the web app when it is built, so editing `.env` alone is not enough). Users, data and keys are kept. Links in mails (password reset, alerts) use the new address from then on.
+
+---
+
+# Upgrade
+
+Back up the database first:
+- Linux: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc > /root/vulnerix_before_upgrade.dump`
+- Windows: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc -f /tmp/before.dump ; docker cp supabase-db:/tmp/before.dump C:\Vulnerix\vulnerix_before_upgrade.dump`
+
+## From an earlier v2.0.1 package
+
+1. Unzip the new package over the existing `Vulnerix` folder (same path). Your `.env`, `.venv`, logs and the Supabase folder are not in the package, so they are kept.
+   - Linux: `cd /opt/vulnerix && sudo unzip -o /path/to/Vulnerix-v2.0.1.zip`
+   - Windows: `Expand-Archive C:\path\to\Vulnerix-v2.0.1.zip -DestinationPath C:\Vulnerix -Force`
+2. Run the installer again. Saved answers are offered as defaults (press Enter).
+3. What the installer does on such an upgrade:
+   - removes files and edge functions that the new package no longer ships (for example the unused Splunk function);
+   - applies only the new database migrations (finished ones are recorded in `vulnerix_schema_migrations` and skipped);
+   - redeploys all edge functions and rebuilds the web app;
+   - applies the signup rules: email code always required; signup closed while mail is off;
+   - asks for the admin password only if the admin account does not exist yet (otherwise the account and its password are kept);
+   - asks about Supabase Studio again.
+4. Accounts created by an earlier package while mail was off were confirmed without a code. Review them in Admin > User Management and delete any you do not know.
+
+## From v2.0
+
+1. Unzip v2.0.1 over a copy of your Vulnerix folder (keep your `.env`). Note: v2.0 installs on Postgres 15 keep working; a fresh v2.0.1 install uses Postgres 17 (Supabase v0.7.2).
+2. If your Supabase folder is not `../supabase/docker` next to the Vulnerix folder (v2.0 used `Supabase/docker`), tell the installer where it is: Linux `sudo SUPABASE_DOCKER_DIR=/path/to/Supabase/docker bash install.sh`, Windows `$env:SUPABASE_DOCKER_DIR="C:\path\to\Supabase\docker"` before `.\install.ps1`.
+3. If you added a `db` port mapping to the Supabase `docker-compose.yml` by hand, remove it (the bundled `docker-compose.override.yml` publishes the database on `127.0.0.1:5433`).
+4. Run the installer. It keeps your existing Supabase keys and `.env` values, applies the new database migrations (older ones are recognised as already applied) and redeploys the functions.
+5. If your Supabase `.env` still has the public demo keys (`iss=supabase-demo`), the installer stops: those keys let anyone take over the database. Rotate them first.
+
+---
+
+# Security notes
+
+Built in:
+- New secrets on every install; the Supabase demo keys and example passwords are refused.
+- The database port is published on `127.0.0.1` only. The connection pooler is off.
+- Signup needs a 6-digit email code (valid 10 minutes). Without mail, signup is closed. Only the admin account, created by the installer, skips the code. The email address of an account can never be changed.
+- Forgot password never tells whether an account exists. Account and role lookups are not open to the public.
+- Contact form and demo request mails go only to `CONTACT_TO`. They are rebuilt on the server as plain text: HTML removed, links broken (`hxxps://example[.]com`), fixed subject, "sender is NOT verified" notice. Bots that fill a hidden field are dropped. Rate limited.
+- "Mail Me" sends only the advisory ID; the server builds the mail from the database and sends it to the tech stack mail list. Nobody can set the recipients, subject or content of a mail.
+- Links in website form records are broken when they are saved, so they are not clickable when viewed.
+- Match results are written only by the CVE engine; users can read them, not change them.
+- Alert mails link only to the official NVD and CERT-In pages.
+- The web app page is never cached; build files are cached and a missing file returns 404.
+- Supabase Studio is stopped unless you choose to keep it running.
+
+For internet-facing servers:
+- Put the web app and API behind HTTPS (reverse proxy) and pass only the API paths the app uses (`/auth/v1/`, `/rest/v1/`, `/functions/v1/`, `/storage/v1/`, `/realtime/v1/`); block `/pg/`, `/auth/v1/admin` and everything else.
+- Open only 80/443 in the firewall. Note that Docker-published ports bypass `ufw`; use the `DOCKER-USER` chain to close 8000, 8443 and 8080 to the internet.
+- SSH with keys only (no password login), and fail2ban.
+- Microsoft 365: limit the app registration to the sender mailbox with an Exchange Application Access Policy.
+
+---
+
+# How matching works
+
+- **CPE first.** NVD's CPE data (vendor:product + version ranges) is used where it exists.
+- **CVEs without CPE.** Since April 2026 NVD adds CPE only to some CVEs. For the rest Vulnerix uses NVD's "Affected Products" block (data from the CVE's source), with the same version checks.
+- **When both disagree**, the CVE source's own data wins (it is often the vendor); data from a third party loses to CPE.
+- **Product names are learned automatically** from CVEs that have both kinds of data (for example `n8n-io / n8n` = `n8n:n8n`, `Splunk / Splunk Enterprise` = `splunk:splunk`). No manual alias list. Refreshed with every NVD download.
+- **CERT-In** advisories are shown only when their CVEs are confirmed by NVD for your product and version.
+- **Tech stack names:** use the NVD spelling (lower case, `_` for spaces), for example `php` / `php`, `grafana` / `grafana`, `fortinet` / `fortios`. Leading and trailing spaces are removed automatically.
+
+---
+
+# Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "port ... already used" | another program uses it; stop it or pass `--web-port` / `--api-port` |
+| First start: "supabase-db is unhealthy" | normal on the very first start; the installer waits and starts again |
+| Login / signup hangs | on hosts with a company DNS search domain; the bundled compose override sets `dns_search: .` on Kong. Restart: `docker compose up -d kong` in the Supabase folder |
+| No mail arrives | run `configure_mail.py` again; check spam; `docker logs supabase-edge-functions` |
+| Advisories empty | first download still running (`logs/initial_load.log`), or the tech stack names do not match NVD spelling |
+| Windows: "Cannot connect to PostgreSQL ... port 5433 refused" | The installer checks this itself and, if `127.0.0.1` is not reachable, publishes the database port on all interfaces (keep Windows Firewall on). If it still stops: make sure Docker Desktop is running, run `docker port supabase-db`, and check `netsh interface ipv4 show excludedportrange protocol=tcp` for port 5433 |
+| Admin panel not visible | log in with `ADMIN_EMAIL`; if needed run `setup_db.py --admin-only` |
+| Signup says "New accounts are not open yet" | mail is not set up; run `configure_mail.py` |
+| Verification code expired | on the code page click "Send a new code" (codes are valid 10 minutes) |
+| API returns HTTP 502 after restarting Supabase services | restart Kong: `docker restart supabase-kong` |
+| Edge function errors on a small machine | give Docker at least 4 GB RAM |
+
+---
+
+# Architecture
+
+```
+NVD API ----> nvd_fetcher.py / daily_nvd_extract.py ---> nvd_cves (+ learned product names)
+CERT-In ----> daily_cert_extract.py / cert_in_past_data_extract.py ---> cert_in_cves
+                                                   |
+Web app (React) --> tech_stack --> cve-engine (edge function) --> tech_stack_results --> Dashboard / Advisories
+                                                   |
+                   global_scheduler (cron / Task Scheduler) --> send-notifications --> mail (Graph or SMTP)
 ```
 
-After updating, recreate the container:
-
-```bash
-cd Supabase/docker
-docker compose up -d supabase-edge-functions
-```
-
-Verify vars are loaded:
-
-```bash
-docker exec supabase-edge-functions env | grep SMTP
-```
-
-### 9. Build and Run Frontend
-
-```bash
-docker build -t vulnerix-frontend \
-  --build-arg VITE_SUPABASE_URL=http://localhost:8000 \
-  --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=<your-anon-key> \
-  Vulnerix
-
-docker run -d --name vulnerix-frontend -p 80:80 vulnerix-frontend
-```
-
-Frontend available at `http://localhost`
-
-## Testing the Pipeline
-
-1. Register a user at `http://localhost`
-2. Go to Tech Stack → add an entry, e.g:
-   - Vendor: `microsoft`, Product: `azure_devops`, Version: `*`
-3. The CVE engine triggers automatically
-4. Dashboard should show matched advisories within seconds
-
-Verify in Studio:
-```sql
-SELECT source, COUNT(*) FROM tech_stack_results GROUP BY source;
-```
-
-## Project Structure
-
+Project layout:
 ```
 Vulnerix/
-├── src/                          # React frontend
-│   ├── hooks/
-│   │   ├── useCVEEngine.ts       # Triggers CVE matching engine
-│   │   └── useSupabaseData.ts    # Reads tech_stack_results for UI
-│   └── pages/
-│       ├── Dashboard.tsx
-│       └── Advisories.tsx
-├── supabase/
-│   ├── functions/
-│   │   ├── cve-engine/           # Matching engine (NVD + CERT-IN)
-│   │   ├── send-email/           # Email notifications
-│   │   └── delete-user/         
-│   └── migrations/               # SQL schema files
-├── nvd_fetcher.py                # Fetches NVD CVEs → nvd_cves table
-├── cert_in_past_data_extract.py  # Historical CERT-IN → cert_in_cves
-├── daily_cert_extract.py         # Daily CERT-IN incremental
-├── cert_in_db.py                 # Shared DB utilities for CERT-IN scripts
-├── requirements.txt              # Python dependencies
-└── .env.example                  # Environment variable template
-
-Supabase/docker/                  # Self-hosted Supabase
-├── docker-compose.yml
-├── .env.example
-└── volumes/
-    └── functions/                # Edge functions served from here
+  install.py, install.sh, install.ps1   installer (Linux / Windows)
+  configure_mail.py                     mail setup, any time
+  check_install.py                      install check (PASS / WARN / FAIL)
+  setup_db.py                           database migrations + admin step
+  global_scheduler.sh / .ps1            5-minute scheduler (Linux / Windows)
+  nvd_fetcher.py, daily_nvd_extract.py  NVD download (first / daily)
+  cert_in_*.py, daily_cert_extract.py   CERT-In download
+  deploy/docker-compose.override.yml    Vulnerix additions to the Supabase compose
+  supabase/migrations/                  database schema
+  supabase/functions/                   edge functions (cve-engine, send-email, send-auth-email, send-notifications, ai-remediation, delete-user)
+  src/                                  web app (React)
+  tools/                                installer helpers and Windows task files
 ```
 
-## Database Tables
+# Uninstall
 
-| Table | Description |
-|-------|-------------|
-| `nvd_cves` | NVD vulnerability catalogue with CPE version ranges (populated by nvd_fetcher.py) |
-| `cert_in_cves` | CERT-IN advisories (populated by cert_in scripts) |
-| `tech_stack` | User's registered products/vendors (unique per user+vendor+product+version) |
-| `tech_stack_results` | Matched vulnerabilities per user (source: nvd / cert_in) |
-| `demo_requests` | Demo request form submissions from landing page |
-| `contact_messages` | Contact form submissions from authenticated users |
-
-## Key Behaviors
-
-- **Duplicate tech stack prevention**: Same vendor+product+version cannot be added twice per user (enforced at DB and UI level)
-- **Cascade delete**: Deleting a tech stack entry automatically removes its matched advisories
-- **Version-aware matching**: The CVE engine uses NVD version ranges (versionStartIncluding, versionEndIncluding, etc.) to only match CVEs that actually affect your specific version
-- **Password reset validation**: Only registered users can receive password reset emails
-- **Email notifications**: Contact form, demo requests, and advisory alerts all send emails via the `send-email` edge function
-
-## Adding a New Vulnerability Source
-
-The CVE engine uses a pluggable matcher pattern. To add a new source:
-
-1. Create a fetcher script (follow `nvd_fetcher.py` as template)
-2. Create a DB table for the source data
-3. Add a `match_<source>` SQL function
-4. Implement `VulnMatcher` interface in `supabase/functions/cve-engine/index.ts`
-5. Add to the `MATCHERS` array
-
-## Scheduling
-
-For production, schedule these scripts:
-
-```bash
-# Daily CERT-IN update (cron example)
-0 6 * * * cd /path/to/repo && python Vulnerix/daily_cert_extract.py
-
-# Weekly NVD refresh (picks up newly published CVEs)
-0 2 * * 0 cd /path/to/repo && python Vulnerix/nvd_fetcher.py
-```
+In the Supabase folder: `docker compose down` (add `-v` and delete `volumes/db/data` to remove all data). Remove the web app: `docker rm -f vulnerix-frontend`. Remove the scheduled jobs (`sudo crontab -e` on Linux, Task Scheduler folder "Vulnerix" on Windows). Then delete the folders.

@@ -328,6 +328,19 @@ def transform_to_row(raw: dict) -> tuple:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+def refresh_name_map(conn, tag):
+    """v2.0.1: re-learn vendor/product names (vendor_product_map) from the CVE data."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT public.refresh_vendor_product_map();")
+            n = cur.fetchone()[0]
+        conn.commit()
+        print(f"[{tag}] Name mapping refreshed: {n} learned vendor/product names.")
+    except Exception as e:
+        conn.rollback()
+        print(f"[{tag}] Name mapping refresh skipped: {e}")
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Fetch NVD CVEs and store in PostgreSQL")
@@ -340,7 +353,7 @@ def main():
     db_cfg     = cfg["db"]
     current_year = datetime.now(timezone.utc).year
 
-    print(f"[NVD Fetcher] API key : {api_key[:8]}...{api_key[-4:]}")
+    print(f"[NVD Fetcher] API key : set")
     print(f"[NVD Fetcher] Range   : {start_year} → {current_year}")
     print(f"[NVD Fetcher] DB      : {db_cfg['user']}@{db_cfg['host']}:{db_cfg['port']}/{db_cfg['dbname']}")
 
@@ -370,6 +383,7 @@ def main():
 
         time.sleep(RATE_LIMIT_DELAY)
 
+    refresh_name_map(conn, "NVD Fetcher")
     conn.close()
     print(f"\n[NVD Fetcher] Done. {total_inserted} CVEs upserted into 'nvd_cves'.")
 

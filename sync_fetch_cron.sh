@@ -5,7 +5,7 @@
 # Lightweight: one psql read + crontab edit. No heavy processing.
 
 set -e
-PROJECT_DIR="/home/avotrix/Vulnerix"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Pull the two times from admin_settings JSON. Fallback to current defaults.
 ROW=$(docker exec supabase-db psql -U postgres -d postgres -A -t -c \

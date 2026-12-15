@@ -3,7 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = [
   "http://localhost", "http://localhost:80", "http://localhost:3000",
-  "https://vulnerix.avotrix.in",
+  // Public site URL (SITE_URL in the Supabase .env) plus any extra origins.
+  ...(Deno.env.get("SITE_URL") ? [Deno.env.get("SITE_URL")!.replace(/\/+$/, "")] : []),
   ...(Deno.env.get("EXTRA_ALLOWED_ORIGINS") || "").split(",").filter(Boolean),
 ];
 function cors(req: Request) {
@@ -137,7 +138,7 @@ serve(async (req) => {
       fix_version: fixVersion || "",
       vulnerable_up_to_including: vulnCeiling || "",
       has_official_fix: hasFix,
-      severity: nvd?.severity || cert?.severity || "", cvss: nvd?.cvss_score || null,
+      severity: nvd?.severity || "", cvss: nvd?.cvss_score || null,
       attack_vector: nvd?.attack_vector || "",
       description: nvd?.description || "",
       cert_in_solution: cert?.solution || "", cert_in_overview: cert?.overview || "",
@@ -180,7 +181,7 @@ serve(async (req) => {
     };
     const reqHeaders: Record<string,string> = { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" };
     if (provider === "openrouter") {
-      reqHeaders["HTTP-Referer"] = "https://vulnerix.avotrix.in";
+      reqHeaders["HTTP-Referer"] = (Deno.env.get("SITE_URL") || "http://localhost").replace(/\/+$/, "");
       reqHeaders["X-Title"] = "Vulnerix";
     }
     const aiResp = await fetch(baseUrl, {
@@ -213,6 +214,6 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({ remediation: text, references: refs, fix_version: fixVersion, vuln_ceiling: vulnCeiling, installed_version: installed, provider, cached: false }), { headers });
   } catch (e) {
-    return new Response(JSON.stringify({ error: "exception", detail: String(e?.message || e) }), { status: 200, headers: cors(req) });
+    return new Response(JSON.stringify({ error: "exception", detail: String((e as Error)?.message || e) }), { status: 200, headers: cors(req) });
   }
 });

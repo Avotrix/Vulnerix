@@ -1,0 +1,78 @@
+# Changelog
+
+## v2.0.1 (December 2026)
+
+Fix release. Goal: a fresh install from this package works on the first try, on Linux and Windows, without the problems found when v2.0 was installed from GitHub. Same features as v2.0, plus better CVE matching. Gap-by-gap list: [docs/V2.0.1_GAP_COVERAGE.md](docs/V2.0.1_GAP_COVERAGE.md).
+
+### Install
+- New one-step installer for Linux and Windows: `install.sh` / `install.ps1` (both run `install.py`). Downloads Supabase self-hosted at a pinned tag (`self-hosted/v0.7.2`, Kong), creates new secrets, starts everything, creates tables, deploys functions, builds the web app, schedules the jobs, starts the first CVE download.
+- All questions come first (ports, web address with Enter / L = localhost options, admin email, NVD key, first CVE year with size and time estimate, mail); then the install runs on its own.
+- Every answer is validated on the spot (numbers, http(s) addresses, emails, year range, free ports); the NVD key is checked with NVD and mail logins / the Microsoft app registration are tested before the install starts.
+- Ports in use: the web app and API ports are asked with a free port suggested (Enter accepts it); a port used by another program, or reserved by Windows, is refused with the next free one shown. The API HTTPS port (8443) and the local database port (5433) are picked automatically when taken. Ports already used by this install are kept on re-runs.
+- Older installs: an incomplete or different-version Supabase folder next to Vulnerix is stopped and renamed to `supabase.old-<date>` (never deleted) and a fresh copy is downloaded. If it holds a database, you choose: keep it and upgrade (Enter) or move it aside and start fresh. `supabase-*` containers from another folder, whose names would clash, are removed after you agree; their data on disk is kept.
+- The installer refuses the public Supabase demo keys and stops with a clear message on real errors. Re-running is safe.
+- The installer checks that the database port is reachable before creating tables. On Windows, where Docker Desktop may not forward a 127.0.0.1-only port, it publishes the port on all interfaces as a fallback (Windows Firewall keeps outside access blocked); otherwise it stops with a clear message.
+- Fixed: Supabase's `.env` sets `COMPOSE_FILE=docker-compose.yml`, which made Docker Compose ignore `docker-compose.override.yml` (database port not published, pooler started, mail hook not applied). The installer now disables that line and always passes both compose files explicitly.
+- NVD key: the installer asks until NVD accepts the key (no way to continue without it). The key is shown while typing, an example with hyphens is displayed, a 32-character key without hyphens is fixed automatically, and each failure says why (wrong format, rejected by NVD, not active yet, revoked, rate limit, network problem).
+- The Auth mail hook is controlled by `GOTRUE_HOOK_SEND_EMAIL_ENABLED` (false by default; `configure_mail.py` sets it to true for Microsoft Graph) instead of an empty-string expression.
+- All inputs (NVD key, SMTP password, Microsoft client secret) are visible while typing, with a "paste with a right-click" hint. Mail checks explain the cause: wrong App Password, SMTP AUTH off, server name not found, wrong port / TLS mode, blocked outgoing port, and Microsoft errors (unknown tenant or client ID, wrong or expired secret, Conditional Access).
+- First admin: the installer creates the ADMIN_EMAIL account and gives it the admin role (migration 20261209000000_auto_admin.sql also grants it while no admin exists).
+- `deploy/docker-compose.override.yml`: Vulnerix additions to the official Supabase compose (database on 127.0.0.1 only, pooler off, Kong DNS fix, function and mail variables, auth mail hook). The official compose file is not edited.
+- `configure_mail.py`: set up or change mail any time (Gmail, Microsoft 365 Graph, Microsoft 365 SMTP, other SMTP, off) and send a test mail.
+- `check_install.py`: PASS / WARN / FAIL check of the whole install, no secrets printed.
+- `setup_db.py`: runs every migration in order, records what was applied (`vulnerix_schema_migrations`), re-run safe, `--dry-run`, `--admin-only` (first admin from `ADMIN_EMAIL`).
+- Windows scheduling: `global_scheduler.ps1` + Task Scheduler folder "Vulnerix".
+- `deploy-functions.sh` / `.ps1` deploy every function folder; Linux script no longer needs `chmod`.
+- New `.dockerignore`: `.env`, logs and the Python environment no longer enter the frontend build.
+- Repo cleanup: removed an unused dev-only build plugin and the `bun.lockb` lock file (builds use npm), Supabase CLI local state (`supabase/.branches/`, `supabase/.temp/`, now in .gitignore) and the empty root `config.toml`; fixed broken characters in `global_scheduler.sh` and `supabase/config.toml`.
+- README rewritten: one install path, prerequisites, ports, file locations, cron / Task Scheduler, mail, upgrade, troubleshooting.
+
+### Security
+- Admin account created by the installer (email and password asked at install; email required). It is the only account created without an email code.
+- Signup needs a 6-digit email code (valid 10 minutes). Without mail, signup is closed. `configure_mail.py` opens signup when mail works and closes it when mail is turned off.
+- Signup and password-reset mails go through the `send-auth-email` function for both Microsoft Graph and SMTP. Signup mail carries only the code; reset mail only the link.
+- Contact form and demo request mails: only to `CONTACT_TO`, rebuilt on the server as plain text with links broken, fixed subject, "sender is NOT verified" notice, hidden honeypot field, rate limits.
+- "Mail Me" built on the server from the database (the browser sends only the advisory ID). Nobody can set recipients, subject or content.
+- New migration `20261211000000_security.sql`: match results are read-only for users; account email cannot be changed; links in website form records are broken on save; `check_user_exists` and `has_role` are not open to the public.
+- Forgot password no longer tells whether an account exists.
+- Alert mails link only to the official NVD and CERT-In pages.
+- Web app: page never cached, build files cached, missing files return 404, gzip.
+- Supabase Studio: the installer asks whether to keep it running (default stopped).
+- `delete-user` (Settings > Delete account) also removes the user's AI key settings and sent-mail history.
+- Kong is restarted after functions or auth are recreated (avoids HTTP 502).
+- Upgrades: files and functions no longer shipped are removed (the unused Splunk function and hook).
+
+### Database
+- `20261013_vulnerix_session_changes.sql` rewritten: idempotent, plain SQL (the v2.0 file failed on every fresh install).
+- New `20261207000000_v2_0_1.sql`: columns the app used but no migration created (admin_audit_logs, user_settings, sent_notifications), `admin_clear_sent_notifications`, NVD indexes and trigger, tech stack trim + update-cleanup triggers, CPE-less matching objects, and the security lock-down below.
+- New `20261208000000_name_mapping.sql`: automatic vendor/product name mapping.
+- Fixed `get_ai_key_meta` ("column reference provider is ambiguous"; Settings page could not show the saved AI key).
+
+### CVE matching
+- CVEs without CPE (most new CVEs since NVD's April 2026 policy) are matched from NVD's "Affected Products" block with the same version checks.
+- When CPE and the CVE source's data disagree, the CVE source wins; third-party data loses to CPE. Fixes wrong results from inverted NVD CPE ranges (e.g. several Grafana CVEs).
+- Text version ranges (`>= 2.0, < 2.9`) and wildcard ranges (`7.2.*`) are parsed.
+- Product names learned automatically from the data (`n8n-io/n8n` = `n8n:n8n`, `Splunk Enterprise` = `splunk:splunk`, `Grafana OSS` = `grafana:grafana`); no manual alias list.
+- CERT-In advisories are shown only when their CVEs are confirmed by NVD for the product and version (no more matches like "php" inside "MongoDB PHP Driver").
+- Stale results are removed: editing or deleting a tech stack row removes its old results at once; full refresh removes results that no longer match.
+- Leading/trailing spaces in vendor, product and version are removed automatically.
+
+### Security
+- `app_secrets` (AI key encryption key) no longer readable by the public key; RLS on.
+- `get_ai_key_full` (returns decrypted AI keys) and `log_system_event`: service role only.
+- CVE tables read-only for app users; cache / watermark tables service-role only.
+- `send-email` is no longer an open relay: contact / demo mails only go to `CONTACT_TO`; logged-in users can only use "Mail Me", built on the server (see Security).
+- No hardcoded site URL or old preview origins; links and CORS use `SITE_URL`.
+- NVD scripts no longer print part of the API key; logs are written with private permissions.
+
+### Mail
+- Password reset / signup mail through Microsoft Graph when `MS_*` is set (new `send-auth-email` function via the Supabase Auth Send Email hook), else SMTP.
+- `send-email` and `send-notifications` use Graph or SMTP; if Graph fails and SMTP is set, SMTP is tried; failures appear in System Logs.
+
+### Scripts
+- Schedulers find their own folder and read the API address from `.env`; IST fetch times are converted to the host time zone (UTC hosts were 5:30 h off).
+- `daily_cert_extract.py`: `--help`, `--dry-run`, `--lookahead`; year no longer hardcoded to 2026.
+- `cert_in_past_data_extract.py --limit` stops listing early (was 10-25 min for any limit); default end year = current year.
+
+## v2.0.0
+AI remediation (bring your own key), incremental matching, notification controls, system logs. See the v2.0 release notes on GitHub.

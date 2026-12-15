@@ -53,12 +53,12 @@ const Advisories = () => {
     }
   }, [searchParams, setSearchParams]);
 
-  // ✅ FIXED: emailList (multiple emails) prefer karo, fallback to emailId
+  // Prefer emailList (multiple emails), fall back to emailId
   const vendorEmailMap = useMemo(() => {
     const map: Record<string, string> = {};
     techStacks.forEach(stack => {
       if (stack.vendorName) {
-        // emailList prefer karo (multiple emails), fallback emailId
+        // Prefer emailList (multiple emails), fall back to emailId
         const email = (stack as any).emailList || (stack as any).email_list || stack.emailId;
         if (email) {
           map[stack.vendorName.toLowerCase()] = email;
@@ -219,32 +219,10 @@ const Advisories = () => {
     setEmailStatuses(prev => ({ ...prev, [statusKey]: 'queued' }));
 
     try {
+      // The server builds the mail from the database; only the result id is sent.
       const { data, error } = await supabase.functions.invoke('send-email', {
-        body: {
-          to: targetEmail,
-          subject: `Vulnerability Alert: ${advisory.cve_id}`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #dc2626;">⚠️ Vulnerability Advisory</h2>
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><td style="padding: 8px; font-weight: bold;">CVE ID</td><td style="padding: 8px;">${advisory.cve_id}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Severity</td><td style="padding: 8px;">${advisory.Severity || 'N/A'}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">CVSS Score</td><td style="padding: 8px;">${advisory.cvss_score || 'N/A'}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Vendor / Product</td><td style="padding: 8px;">${advisory.tech_stack_vendor} / ${advisory.tech_stack_product}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">Version</td><td style="padding: 8px;">${advisory.tech_stack_version || 'N/A'}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Attack Vector</td><td style="padding: 8px;">${advisory.attack_vector || 'N/A'}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">Date</td><td style="padding: 8px;">${advisory.lastModified || 'N/A'}</td></tr>
-              </table>
-              <h3>Description</h3>
-              <p style="color: #374151;">${advisory.description || 'No description available'}</p>
-              ${advisory.Reference_URL ? `<p><a href="${advisory.Reference_URL}" style="color: #2563eb;">View Full Reference →</a></p>` : ''}
-              <hr />
-              <p style="color: #6b7280; font-size: 12px;">Sent via Vulnerix Dashboard</p>
-            </div>
-          `
-        }
+        body: { kind: 'advisory', result_id: advisory.id }
       });
-
       if (error) throw error;
 
       setEmailStatuses(prev => ({ ...prev, [statusKey]: 'sent' }));

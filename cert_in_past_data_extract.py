@@ -54,7 +54,10 @@ def fetch_page(params):
 
 # ── Pagination ────────────────────────────────────────────────────────────────
 
-def get_vuln_list(year: int) -> list[str]:
+def get_vuln_list(year: int, want_new: int = 0, existing=None) -> list[str]:
+    # want_new > 0 (from --limit): stop paging once that many links not yet in
+    # the DB are collected, instead of walking every list page of the year.
+    existing = existing or set()
     all_links = []
     page_no = 1
     while True:
@@ -74,6 +77,11 @@ def get_vuln_list(year: int) -> list[str]:
                 break
             all_links.extend(links)
             print(f" {len(links)} links")
+            if want_new > 0:
+                new_count = sum(1 for l in all_links if l.split("VLCODE=")[-1].split("&")[0] not in existing)
+                if new_count >= want_new:
+                    print(f"  [LIMIT] {new_count} new links collected, stop listing.")
+                    break
             if not soup.find("a", string=re.compile(r"Next", re.I)):
                 break
             page_no += 1
@@ -176,8 +184,8 @@ def main():
     parser = argparse.ArgumentParser(description="CERT-IN historical data extractor")
     parser.add_argument("--start-year", type=int, default=MIN_YEAR,
                         help=f"Start year (min {MIN_YEAR}, default {MIN_YEAR})")
-    parser.add_argument("--end-year", type=int, default=2026,
-                        help="End year (default 2026)")
+    parser.add_argument("--end-year", type=int, default=__import__("datetime").date.today().year,
+                        help="End year (default: current year)")
     parser.add_argument("--limit", type=int, default=0,
                         help="Max total advisories to fetch (0 = no limit)")
     parser.add_argument("--dry-run", action="store_true",
@@ -204,7 +212,10 @@ def main():
     for year in range(args.start_year, args.end_year + 1):
         print(f"\n[CERT-IN] Year {year}")
         try:
-            links = get_vuln_list(year)
+            remaining = (args.limit - total_inserted) if args.limit > 0 else 0
+            if args.limit > 0 and remaining <= 0:
+                break
+            links = get_vuln_list(year, remaining, existing)
         except Exception as e:
             print(f"  [ERROR] Failed to get list for {year}: {e}")
             continue

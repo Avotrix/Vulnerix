@@ -2,10 +2,19 @@
 .env
 .env.*
 !.env.example
-# DB dumps / backups
+supabase/functions/.env
+# Google Analytics snippet (server-only, never commit)
+analytics-snippet.html
+*.gtag_backup_*
+# DB dumps / backups / exports
 db_backup*.sql
 *dump*.sql
+*.dump
+*.sql.gz
+*.csv
+*.xlsx
 *.bak
+*.bak*
 *.backup
 *.backup_*
 *.pre_*
@@ -15,14 +24,30 @@ db_backup*.sql
 # Dependencies & build
 node_modules/
 dist/
+dist-ssr/
 venv/
 .venv/
 __pycache__/
 *.pyc
-# Logs
+# Logs and runtime files
+logs/
 *.log
+# NVD / CERT-IN output files
+nvd_data.json
+certin_civn_*.ndjson
+failed_links_*.json
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
+# Supabase local volumes (database data)
+volumes/db/data/
 # Keys
 *.pem
 *.p12
 *.key
 id_rsa*
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store

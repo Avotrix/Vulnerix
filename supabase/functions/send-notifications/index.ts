@@ -3,6 +3,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 // Email provider auto-detect (Option A): Microsoft Graph if MS_* creds are set
 // (Office365 blocks basic SMTP AUTH), otherwise SMTP via nodemailer (Gmail/any).
 import nodemailer from "npm:nodemailer";
+import { Buffer } from "node:buffer";
 import ExcelJS from "npm:exceljs";
 
 // Threshold: at or below this many rows -> inline HTML table.
@@ -77,6 +78,61 @@ async function sendViaGraph(opts: {
   }
 }
 
+// v2.0.1: one send path for every mail. Graph when a token exists; if Graph
+// fails (or is not configured) and SMTP_* is set, SMTP is tried. Failures are
+// written to admin_audit_logs (System Logs) through log_system_event.
+function smtpConfigured(): boolean {
+  return !!(Deno.env.get("SMTP_USER") && Deno.env.get("SMTP_PASS"));
+}
+async function smtpSend(fromEmail: string, to: string[], subject: string, html: string,
+  attachment?: { filename: string; contentBytes: string; contentType: string }): Promise<void> {
+  const smtpHost = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
+  const smtpPort = parseInt(Deno.env.get("SMTP_PORT") || "587");
+  const smtpUser = Deno.env.get("SMTP_USER");
+  const smtpPass = Deno.env.get("SMTP_PASS");
+  if (!smtpUser || !smtpPass) throw new Error("No email provider configured: set MS_* (Graph) or SMTP_* (SMTP)");
+  const transporter = nodemailer.createTransport({
+    host: smtpHost, port: smtpPort, secure: smtpPort === 465,
+    auth: { user: smtpUser, pass: smtpPass },
+    // TLS certificates are verified; set SMTP_TLS_INSECURE=true only for a lab relay with a self-signed cert.
+    tls: Deno.env.get("SMTP_TLS_INSECURE") === "true" ? { rejectUnauthorized: false } : undefined,
+  });
+  const mailObj: any = { from: fromEmail || smtpUser, to: to.join(","), subject, html };
+  if (attachment) {
+    mailObj.attachments = [{ filename: attachment.filename, content: Buffer.from(attachment.contentBytes, "base64"), contentType: attachment.contentType }];
+  }
+  await transporter.sendMail(mailObj);
+}
+async function logMailError(service: any, email: string | null, summary: string, detail: string) {
+  try {
+    await service.rpc("log_system_event", { p_source: "mail", p_status: "ERROR", p_email: email, p_summary: summary, p_detail: detail.slice(0, 2000) });
+  } catch (_) { /* logging must never break sending */ }
+}
+async function deliverMail(service: any, opts: {
+  graphToken: string | null; fromEmail: string; to: string[]; subject: string; html: string; userEmail?: string | null;
+  attachment?: { filename: string; contentBytes: string; contentType: string };
+}): Promise<string> {
+  if (opts.graphToken) {
+    try {
+      await sendViaGraph({ token: opts.graphToken, fromEmail: opts.fromEmail, to: opts.to, subject: opts.subject, html: opts.html, attachment: opts.attachment });
+      return "microsoft-graph";
+    } catch (e: any) {
+      await logMailError(service, opts.userEmail || null, "Graph send failed" + (smtpConfigured() ? ", trying SMTP" : ""), String(e?.message || e));
+      if (!smtpConfigured()) throw e;
+    }
+  }
+  try {
+    await smtpSend(opts.fromEmail, opts.to, opts.subject, opts.html, opts.attachment);
+    return "smtp";
+  } catch (e: any) {
+    await logMailError(service, opts.userEmail || null, "SMTP send failed", String(e?.message || e));
+    throw e;
+  }
+}
+// Public site URL for links inside mails (SITE_URL from the Supabase .env).
+function siteUrl(): string {
+  return (Deno.env.get("SITE_URL") || "http://localhost:8080").replace(/\/+$/, "");
+}
 // Encode bytes to base64 (for Graph fileAttachment.contentBytes).
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -128,6 +184,11 @@ function effectiveSeverity(r: ResultRow): string {
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }
 
+// Only official NVD / CERT-In pages are linked; anything else falls back to the CERT-In home page.
+function safeRef(u: any): string {
+  const s = String(u ?? "");
+  return /^https:\/\/(www\.)?(nvd\.nist\.gov|cert-in\.org\.in)(\/|$)/i.test(s) ? s : "";
+}
 function esc(s: any): string {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -200,7 +261,7 @@ async function buildDigestExcel(rows: ResultRow[]): Promise<Uint8Array> {
     const sev = effectiveSeverity(r);
     const nvdLink = r.cve_match ? `https://nvd.nist.gov/vuln/detail/${r.cve_match}` : "";
     const civnLink = r.cert_in ? `https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01&VLCODE=${encodeURIComponent(r.cert_in)}` : "https://www.cert-in.org.in/";
-    const refLink = nvdLink || r.reference_url || "";
+    const refLink = nvdLink || safeRef(r.reference_url) || "";
 
     const rowData: any = {
       cve: r.cve_match || "-",
@@ -294,7 +355,7 @@ function buildAllClearHtml(products: {vendor: string; product: string; version: 
         notified immediately as per your notification preferences.
       </p>
       <p style="font-size:14px;color:#334155;line-height:1.55;">
-        Visit your <a href="https://vulnerix.avotrix.in/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix Dashboard</a> for the full advisory history.
+        Visit your <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix Dashboard</a> for the full advisory history.
       </p>
     </div>
     <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
@@ -325,7 +386,7 @@ function buildSummaryHtml(rows: ResultRow[]): string {
         (<strong>Vulnerix_Advisories.xlsx</strong>). Please review and take action.
       </p>
       <p style="font-size:14px;color:#334155;line-height:1.55;">
-        You can get these details directly from <a href="https://vulnerix.avotrix.in/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
+        You can get these details directly from <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
       </p>
     </div>
     <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
@@ -365,7 +426,7 @@ function buildDigestHtml(rows: ResultRow[]): string {
     // the CERT-In advisory URL.
     const fullLink = r.cve_match
       ? `https://nvd.nist.gov/vuln/detail/${esc(r.cve_match)}`
-      : (r.cert_in ? `https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01&VLCODE=${encodeURIComponent(r.cert_in)}` : (r.reference_url || "https://www.cert-in.org.in/"));
+      : (r.cert_in ? `https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01&VLCODE=${encodeURIComponent(r.cert_in)}` : (safeRef(r.reference_url) || "https://www.cert-in.org.in/"));
     const readFull = desc.length > 150
       ? ` <a href="${fullLink}" style="color:#2563eb;">Read full</a>`
       : "";
@@ -408,7 +469,7 @@ function buildDigestHtml(rows: ResultRow[]): string {
         <tbody>${bodyRows}</tbody>
       </table>
       <p style="font-size:14px;color:#334155;line-height:1.55;margin-top:12px;">
-        You can get these details directly from <a href="https://vulnerix.avotrix.in/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
+        You can get these details directly from <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
       </p>
     </div>
     <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
@@ -611,7 +672,7 @@ async function processUser(
       console.log(`[processUser] reassurance disabled by user ${userEmail}/${orgName}, skipping all-clear`);
       return { sent: 0, recipients: 0, skipped: "nothing new (reassurance disabled)" };
     }
-    // ?????? "All Clear" reassurance email ??????
+    // "All Clear" reassurance email
     // Nothing new to send, but the user has matched products. Send a branded
     // "no new vulnerabilities" email ??? once per org per digest period, deduped
     // via a sentinel key. Only on scheduled digest runs (not manual refresh).
@@ -666,18 +727,7 @@ async function processUser(
     const clearSubject = `Vulnerix: All Clear \u2014 No new vulnerabilities for ${orgName}`;
     console.log(`[processUser] sending all-clear email to ${clearRecipients.length} recipient(s) for ${orgName}`);
     try {
-      if (graphToken) {
-        await sendViaGraph({ token: graphToken, fromEmail: smtpFromEmail, to: clearRecipients, subject: clearSubject, html: clearHtml });
-      } else {
-        const smtpHost = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
-        const smtpPort = parseInt(Deno.env.get("SMTP_PORT") || "587");
-        const smtpUser = Deno.env.get("SMTP_USER");
-        const smtpPass = Deno.env.get("SMTP_PASS");
-        if (smtpUser && smtpPass) {
-          const transporter = nodemailer.createTransport({ host: smtpHost, port: smtpPort, secure: smtpPort === 465, auth: { user: smtpUser, pass: smtpPass }, tls: { ciphers: "TLSv1.2", rejectUnauthorized: false } });
-          await transporter.sendMail({ from: smtpFromEmail || smtpUser, to: clearRecipients.join(","), subject: clearSubject, html: clearHtml });
-        }
-      }
+      await deliverMail(service, { graphToken, fromEmail: smtpFromEmail, to: clearRecipients, subject: clearSubject, html: clearHtml, userEmail });
       console.log(`[processUser] all-clear email sent for ${orgName}`);
     } catch (clearErr: any) {
       console.error(`[processUser] all-clear send error:`, clearErr.message);
@@ -739,47 +789,8 @@ async function processUser(
   }
 
   try {
-    // Provider auto-detect (Option A): use Graph if token exists, otherwise SMTP
-    if (graphToken) {
-      await sendViaGraph({
-        token: graphToken,
-        fromEmail: smtpFromEmail,
-        to: recipients,
-        subject,
-        html,
-        attachment,
-      });
-      console.log(`[processUser] email sent successfully via Graph`);
-    } else {
-      // SMTP fallback
-      const smtpHost = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
-      const smtpPort = parseInt(Deno.env.get("SMTP_PORT") || "587");
-      const smtpUser = Deno.env.get("SMTP_USER");
-      const smtpPass = Deno.env.get("SMTP_PASS");
-      if (!smtpUser || !smtpPass) throw new Error("No email provider configured: set MS_* (Graph) or SMTP_* (SMTP)");
-      
-      const transporter = nodemailer.createTransport({
-        host: smtpHost, port: smtpPort, secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPass },
-        tls: { ciphers: "TLSv1.2", rejectUnauthorized: false },
-      });
-      
-      const mailObj: any = {
-        from: smtpFromEmail || smtpUser,
-        to: recipients.join(","),
-        subject,
-        html,
-      };
-      if (attachment) {
-        mailObj.attachments = [{
-          filename: attachment.filename,
-          content: Buffer.from(attachment.contentBytes, "base64"),
-          contentType: attachment.contentType,
-        }];
-      }
-      await transporter.sendMail(mailObj);
-      console.log(`[processUser] email sent successfully via SMTP`);
-    }
+    const provider = await deliverMail(service, { graphToken, fromEmail: smtpFromEmail, to: recipients, subject, html, attachment, userEmail });
+    console.log(`[processUser] email sent successfully via ${provider}`);
   } catch (emailErr: any) {
     console.error(`[processUser] send error:`, emailErr.message);
     throw emailErr;
@@ -838,7 +849,7 @@ serve(async (req) => {
     const isScheduledRun = body?.trigger === "scheduled" && isServiceAuth;
     const isImmediatePostRefresh = body?.trigger === "immediate_post_refresh" && isServiceAuth && !!body?.targetEmail;
 
-    // ?????? Global notifications kill-switch (admin_settings.notificationsEnabled) ??????
+    // Global notifications kill-switch (admin_settings.notificationsEnabled)
     // If an admin has turned notifications OFF, send to NOBODY (any trigger).
     // When ON, the normal per-user schedule (immediate/daily/weekly) applies.
     {
@@ -888,8 +899,13 @@ serve(async (req) => {
     let graphToken: string | null = null;
     if (hasGraphCreds()) {
       console.log("[send-notifications] acquiring Microsoft Graph token...");
-      graphToken = await getGraphToken();
-      console.log("[send-notifications] Graph token acquired");
+      try {
+        graphToken = await getGraphToken();
+        console.log("[send-notifications] Graph token acquired");
+      } catch (tokErr: any) {
+        await logMailError(service, null, "Graph token failed" + (smtpConfigured() ? ", using SMTP" : ""), String(tokErr?.message || tokErr));
+        if (!smtpConfigured()) throw tokErr;
+      }
     } else {
       console.log("[send-notifications] Graph credentials not set, will use SMTP fallback");
     }

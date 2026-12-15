@@ -1,0 +1,25 @@
+# Keep secrets and local files out of the frontend build context.
+# The build only needs package*.json, index.html, src/, public/ and the config files.
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+logs/
+*.log
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.git/
+deploy/
+tools/
+supabase/
+*.py
+*.sh
+*.ps1
+*.cmd
+*.xlsx
+*.csv
+*.sql
+*.zip

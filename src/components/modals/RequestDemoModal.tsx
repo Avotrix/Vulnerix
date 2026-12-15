@@ -87,7 +87,8 @@ const RequestDemoModal = ({ isOpen, onClose }: RequestDemoModalProps) => {
       // Send notification email to support (fire and forget — don't block on email failure)
       supabase.functions.invoke("send-email", {
         body: {
-          to: "support@avotrix.com",
+          kind: "contact",
+          website: (document.getElementById("vx-website") as HTMLInputElement | null)?.value || "", // recipient is CONTACT_TO on the server
           subject: `Demo Request from ${formData.name.trim()} (${formData.organization.trim()})`,
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
@@ -175,6 +176,7 @@ const RequestDemoModal = ({ isOpen, onClose }: RequestDemoModalProps) => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+            <input type="text" name="website" id="vx-website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
                   <div>
                     <label className="text-sm font-medium text-foreground block mb-1">
                       Full Name <span className="text-destructive">*</span>

@@ -1,0 +1,63 @@
+# Vulnerix additions to the official Supabase self-hosted compose (tag self-hosted/v0.7.2).
+# install.py copies this file next to supabase/docker/docker-compose.yml.
+# Docker Compose reads docker-compose.override.yml automatically and merges it,
+# so the official file stays unchanged. Values come from supabase/docker/.env.
+
+services:
+
+  # Python scripts (setup_db.py, NVD/CERT-IN fetchers) connect to Postgres directly.
+  # Bound to 127.0.0.1 only: the database is never reachable from the network.
+  # (install.py sets VULNERIX_DB_BIND=0.0.0.0 only if Windows cannot reach 127.0.0.1.)
+  db:
+    ports:
+      - "${VULNERIX_DB_BIND:-127.0.0.1}:${VULNERIX_DB_HOST_PORT:-5433}:${POSTGRES_PORT}"
+
+  # Vulnerix does not use the connection pooler. It is off unless started with
+  # `docker compose --profile pooler up -d`. If you enable it, the ulimits below
+  # stop the "ulimit: open files: cannot modify limit" crash loop.
+  supavisor:
+    profiles: ["pooler"]
+    ulimits:
+      nofile:
+        soft: 100000
+        hard: 100000
+
+  # Hosts with a DNS search domain (for example company.com) can make Kong resolve
+  # the upstream "auth" to a public auth.company.com. "." disables the search list.
+  kong:
+    dns_search: .
+
+  # Variables the Vulnerix edge functions read.
+  functions:
+    environment:
+      SITE_URL: ${SITE_URL}
+      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
+      EXTRA_ALLOWED_ORIGINS: ${EXTRA_ALLOWED_ORIGINS:-}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-${SMTP_ADMIN_EMAIL}}
+      SMTP_TLS_INSECURE: ${SMTP_TLS_INSECURE:-false}
+      CONTACT_TO: ${CONTACT_TO:-}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      SEND_EMAIL_HOOK_SECRET: ${SEND_EMAIL_HOOK_SECRET:-}
+      # Read by install-info (Admin > Settings support reference). Not secrets.
+      VULNERIX_INSTALL_ID: ${VULNERIX_INSTALL_ID:-}
+      VULNERIX_VERSION: ${VULNERIX_VERSION:-}
+      VULNERIX_INSTALL_DATE: ${VULNERIX_INSTALL_DATE:-}
+
+  # Password reset / signup mail. configure_mail.py sets GOTRUE_HOOK_SEND_EMAIL_ENABLED=true when
+  # Microsoft Graph is chosen: GoTrue then hands every auth mail to the send-auth-email function.
+  # Otherwise it stays false and GoTrue sends through SMTP_* itself.
+  auth:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      GOTRUE_HOOK_SEND_EMAIL_ENABLED: ${GOTRUE_HOOK_SEND_EMAIL_ENABLED:-false}
+      # Signup needs the 6-digit code from the verification mail; the code is valid for 10 minutes.
+      GOTRUE_MAILER_OTP_EXP: "600"
+      GOTRUE_HOOK_SEND_EMAIL_URI: http://host.docker.internal:${KONG_HTTP_PORT}/functions/v1/send-auth-email
+      GOTRUE_HOOK_SEND_EMAIL_SECRETS: ${SEND_EMAIL_HOOK_SECRET:-}

@@ -178,6 +178,13 @@ const Settings = () => {
   const [aiModel, setAiModel] = useState('qwen/qwen3.8-27b');
   const [aiKeyInput, setAiKeyInput] = useState('');
   const [aiLast4, setAiLast4] = useState<string | null>(null);
+  // Install info (support reference): Install ID, version, install date. Read-only, never editable here.
+  const [installInfo, setInstallInfo] = useState<{ install_id: string; version: string; install_date: string } | null>(null);
+  useEffect(() => {
+    supabase.functions.invoke('install-info')
+      .then(({ data, error }) => { if (!error && data?.install_id) setInstallInfo(data); })
+      .catch(() => { /* not critical: the page works without this */ });
+  }, []);
   const [aiIsSet, setAiIsSet] = useState(false);
   const [aiSaving, setAiSaving] = useState(false);
   const [aiShow, setAiShow] = useState(false);
@@ -922,6 +929,35 @@ const Settings = () => {
             </Button>
           </div>
         </motion.div>
+
+        {/* About this install - support reference only, not editable */}
+        {installInfo && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            className="bg-card rounded-xl border border-border overflow-hidden"
+          >
+            <div className="p-6">
+              <h2 className="text-lg font-semibold text-foreground mb-1">About</h2>
+              <p className="text-sm text-muted-foreground mb-4">For support reference. Mention the Install ID when contacting support.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Install ID</Label>
+                  <p className="text-sm font-mono text-foreground mt-1">{installInfo.install_id}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Version</Label>
+                  <p className="text-sm text-foreground mt-1">{installInfo.version}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Installed on</Label>
+                  <p className="text-sm text-foreground mt-1">{installInfo.install_date}</p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Danger Zone - Delete Account */}
         <motion.div

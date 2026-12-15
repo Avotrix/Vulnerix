@@ -10,7 +10,7 @@
 # in the edge function, only at the exact scheduled minute.
 
 set -e
-PROJECT_DIR="/home/avotrix/Vulnerix"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TRIGGER="bash $PROJECT_DIR/run_digest_scheduler.sh"
 
 # Convert IST HH:MM -> "MIN HOUR" in UTC (IST = UTC + 5:30).

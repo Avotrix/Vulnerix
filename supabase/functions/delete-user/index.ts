@@ -2,8 +2,10 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = [
-  "https://vulnerix.lovable.app",
-  "https://id-preview--83045c1e-e964-4cdb-a7e0-eebbbdfa8b1a.lovable.app",
+  "http://localhost", "http://localhost:8080", "http://localhost:3000",
+  // Public site URL (SITE_URL in the Supabase .env) plus any extra origins.
+  ...(Deno.env.get("SITE_URL") ? [Deno.env.get("SITE_URL")!.replace(/\/+$/, "")] : []),
+  ...(Deno.env.get("EXTRA_ALLOWED_ORIGINS") || "").split(",").filter(Boolean),
 ];
 
 function getCorsHeaders(req: Request) {
@@ -65,6 +67,8 @@ serve(async (req) => {
       adminClient.from("user_settings").delete().eq("email_id", userEmail),
       adminClient.from("user_roles").delete().eq("user_id", userId),
       adminClient.from("user_access").delete().eq("user_id", userId),
+      adminClient.from("ai_provider_config").delete().eq("user_id", userId),
+      adminClient.from("sent_notifications").delete().eq("email_id", userEmail),
     ]);
 
     for (const result of deletionResults) {

@@ -1,49 +1,41 @@
 param(
     [string]$FunctionName = ""
 )
-
-# Paths relative to Vulnerix/ folder (where this script lives)
+# Deploy Vulnerix edge functions into the Supabase stack (Windows).
+# Deploys every folder in supabase\functions that has an index.ts.
+# Usage: .\deploy-functions.ps1 [function-name]
+Set-Location $PSScriptRoot
 $SOURCE = "supabase\functions"
-$TARGET = "..\Supabase\docker\volumes\functions"
-$CONTAINER = "supabase-edge-functions"
+$SupabaseDocker = if ($env:SUPABASE_DOCKER_DIR) { $env:SUPABASE_DOCKER_DIR } else { "..\supabase\docker" }
+$TARGET = Join-Path $SupabaseDocker "volumes\functions"
+$CONTAINER = if ($env:FUNCTIONS_CONTAINER) { $env:FUNCTIONS_CONTAINER } else { "supabase-edge-functions" }
 
-$ALL_FUNCTIONS = @("cve-engine", "delete-user", "send-email", "splunk-advisories")
-
+if (-not (Test-Path $TARGET)) {
+    Write-Host "[ERROR] $TARGET not found. Set SUPABASE_DOCKER_DIR to your supabase\docker folder." -ForegroundColor Red
+    exit 1
+}
+$all = Get-ChildItem $SOURCE -Directory | Where-Object { Test-Path (Join-Path $_.FullName "index.ts") } | ForEach-Object { $_.Name }
 if ($FunctionName -ne "") {
-    if (-not ($ALL_FUNCTIONS -contains $FunctionName)) {
-        Write-Host "[ERROR] Unknown function '$FunctionName'. Available: $($ALL_FUNCTIONS -join ', ')" -ForegroundColor Red
+    if (-not ($all -contains $FunctionName)) {
+        Write-Host "[ERROR] Unknown function '$FunctionName'. Available: $($all -join ', ')" -ForegroundColor Red
         exit 1
     }
     $toDeploy = @($FunctionName)
 } else {
-    $toDeploy = $ALL_FUNCTIONS
+    $toDeploy = $all
 }
-
-Write-Host "Deploying $($toDeploy.Count) function(s)..." -ForegroundColor Cyan
-
+Write-Host "Deploying $($toDeploy.Count) function(s) to $TARGET ..." -ForegroundColor Cyan
 foreach ($fn in $toDeploy) {
-    $src = "$SOURCE\$fn"
-    $dst = "$TARGET\$fn"
-
-    if (-not (Test-Path $src)) {
-        Write-Host "  [SKIP] $fn - source not found at $src" -ForegroundColor Yellow
-        continue
-    }
-
-    if (-not (Test-Path $dst)) {
-        New-Item -ItemType Directory -Path $dst | Out-Null
-    }
-
-    Copy-Item -Recurse -Force "$src\*" "$dst\"
+    $dst = Join-Path $TARGET $fn
+    if (-not (Test-Path $dst)) { New-Item -ItemType Directory -Path $dst | Out-Null }
+    Copy-Item -Recurse -Force (Join-Path $SOURCE "$fn\*") "$dst\"
     Write-Host "  [OK] $fn" -ForegroundColor Green
 }
-
-Write-Host "Restarting $CONTAINER..." -ForegroundColor Cyan
-docker restart $CONTAINER
-
+Write-Host "Restarting $CONTAINER ..." -ForegroundColor Cyan
+docker restart $CONTAINER | Out-Null
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Done. Functions are live." -ForegroundColor Green
 } else {
-    Write-Host "Failed to restart container." -ForegroundColor Red
+    Write-Host "[ERROR] Could not restart $CONTAINER." -ForegroundColor Red
     exit 1
 }

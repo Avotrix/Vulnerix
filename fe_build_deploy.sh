@@ -2,8 +2,12 @@
 # fe_build_deploy.sh — canonical frontend build+deploy for Vulnerix.
 # ALWAYS passes the required VITE build args (missing them => blank app:
 # "supabaseUrl is required"). Reads values from .env so they're never hardcoded.
+# Use after changing VITE_SUPABASE_URL or the anon key:  sudo bash fe_build_deploy.sh
+# Port: WEB_PORT=8080 (default: the port the running container already uses, else 8080).
 set -e
-cd /home/avotrix/Vulnerix
+cd "$(dirname "$0")"
+CUR_PORT=$(docker port vulnerix-frontend 80 2>/dev/null | head -1 | sed 's/.*://')
+WEB_PORT="${WEB_PORT:-${CUR_PORT:-8080}}"
 
 VITE_URL=$(grep -E '^VITE_SUPABASE_URL=' .env | tail -1 | cut -d= -f2- | tr -d '"')
 VITE_KEY=$(grep -E '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | tail -1 | cut -d= -f2- | tr -d '"')
@@ -33,7 +37,7 @@ echo "[OK] supabase URL embedded."
 # Swap the running container.
 docker stop vulnerix-frontend 2>/dev/null || true
 docker rm vulnerix-frontend 2>/dev/null || true
-docker run -d --name vulnerix-frontend --restart unless-stopped -p 8080:80 vulnerix-frontend:latest
+docker run -d --name vulnerix-frontend --restart unless-stopped -p "$WEB_PORT":80 vulnerix-frontend:latest
 sleep 2
 echo "=== status ==="; docker ps --filter name=vulnerix-frontend --format '{{.Image}} {{.Status}} {{.Ports}}'
-echo "=== serve ==="; curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost:8080/
+echo "=== serve ==="; curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost:$WEB_PORT/

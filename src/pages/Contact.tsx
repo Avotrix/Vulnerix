@@ -60,7 +60,8 @@ const Contact = () => {
       // Send email notification to support
       supabase.functions.invoke("send-email", {
         body: {
-          to: "support@avotrix.com",
+          kind: "contact",
+          website: (document.getElementById("vx-website") as HTMLInputElement | null)?.value || "", // recipient is CONTACT_TO on the server
           subject: `[Vulnerix Contact] ${formData.subject.trim()}`,
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
@@ -188,6 +189,7 @@ const Contact = () => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <input type="text" name="website" id="vx-website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div className="space-y-2">
                       <Label htmlFor="name">Your Name</Label>

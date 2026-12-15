@@ -15,8 +15,15 @@ if [ -z "$SRK" ]; then
   exit 1
 fi
 
-# Kong gateway is published on the host at :8000.
-URL="http://localhost:8000/functions/v1/send-notifications"
+# v2.0.1: no hardcoded paths. PROJECT_DIR = folder of this script; API URL
+# from SCHEDULER_API_URL in .env (default http://localhost:8000, the Kong port).
+umask 077
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
+env_get() { grep -E "^$1=" "$PROJECT_DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2- | sed -e 's/^["\x27]//' -e 's/["\x27]$//'; }
+BASE_URL="$(env_get SCHEDULER_API_URL)"
+BASE_URL="${BASE_URL:-http://localhost:8000}"
+BASE_URL="${BASE_URL%/}"
+URL="$BASE_URL/functions/v1/send-notifications"
 
 RESP=$(curl -s -m 60 -X POST "$URL" \
   -H "Authorization: Bearer $SRK" \
