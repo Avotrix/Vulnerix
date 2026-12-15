@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vulnerix Documentation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            line-height: 1.6;
+            color: #24292e;
+            background-color: #ffffff;
+            padding: 2rem;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            color: #111;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+        h2 {
+            font-size: 1.5rem;
+            margin: 2rem 0 1rem;
+            border-bottom: 1px solid #eaecef;
+            padding-bottom: 0.5rem;
+        }
+        .version-list {
+            list-style: none;
+        }
+        .version-list li {
+            margin-bottom: 1rem;
+        }
+        .version-list a {
+            display: block;
+            padding: 1rem;
+            background-color: #f6f8fa;
+            border: 1px solid #e1e4e8;
+            border-radius: 6px;
+            text-decoration: none;
+            color: #0366d6;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+        }
+        .version-list a:hover {
+            background-color: #e8f4fd;
+            border-color: #0366d6;
+            transform: translateX(5px);
+        }
+        .version-list a strong {
+            color: #111;
+            font-weight: 600;
+        }
+        .version-list a small {
+            display: block;
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+        .related-links {
+            margin-top: 2rem;
+        }
+        .related-links a {
+            color: #0366d6;
+            text-decoration: none;
+        }
+        .related-links a:hover {
+            text-decoration: underline;
+        }
+        footer {
+            margin-top: 3rem;
+            padding-top: 1rem;
+            border-top: 1px solid #eaecef;
+            color: #666;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Vulnerix Documentation</h1>
+        <p class="subtitle">Select a version to view the documentation</p>
+
+        <h2>Documentation Versions</h2>
+        <ul class="version-list">
+            <li>
+                <a href="./1.0.1/">
+                    <strong>v1.0.1</strong>
+                    <small>Initial release with core CVE matching functionality</small>
+                </a>
+            </li>
+            <li>
+                <a href="./2.0/">
+                    <strong>v2.0</strong>
+                    <small>Added AI-powered remediation, smarter matching, and notification controls</small>
+                </a>
+            </li>
+            <li>
+                <a href="./2.0.1/">
+                    <strong>v2.0.1</strong>
+                    <small>Fix release: improved one-step installer and better CVE matching</small>
+                </a>
+            </li>
+        </ul>
+
+        <h2>About These Docs</h2>
+        <p>
+            Each version's documentation includes:
+            Architecture overview, Prerequisites, Quick Start guide, Project structure,
+            Database tables reference, and Key behaviors.
+        </p>
+        <p>
+            For the latest features, see the 
+            <a href="./2.0.1/">v2.0.1 documentation</a>.
+        </p>
+
+        <h2>Related Links</h2>
+        <div class="related-links">
+            <ul>
+                <li><a href="https://github.com/Avotrix/Vulnerix">Vulnerix on GitHub</a></li>
+                <li><a href="https://github.com/Avotrix/Vulnerix/releases">Vulnerix Releases</a></li>
+                <li><a href="https://github.com/Avotrix/Vulnerix/blob/main/CHANGELOG.md">CHANGELOG</a></li>
+            </ul>
+        </div>
+
+        <footer>
+            &copy; 2026 Avotrix. All rights reserved.
+        </footer>
+    </div>
+</body>
+</html>
