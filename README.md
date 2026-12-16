@@ -9,9 +9,6 @@
 3. Copy the matching installer from `download/` to the machine and run the install command shown in Add Asset (it includes this server's address and the enrollment token).
 4. The machine appears under **Assets** within a few minutes.
 
-## Plans
-
-Each account has one plan. **Free:** up to 10 assets in total across all clients. **Basic:** 50. **Advance:** 100. To upgrade, open **Pricing** and use **Contact us about a plan**; Avotrix support (support@avotrix.com) enables the plan for your account.
 
 ## What's new
 
