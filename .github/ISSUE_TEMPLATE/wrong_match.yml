@@ -1,0 +1,44 @@
+name: Wrong or missing CVE match
+description: A CVE or CERT-In advisory was matched to the wrong product, or a real one was missed.
+labels: ["matching", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports help us make matching more accurate for everyone. Please use the NVD spelling for vendor and product (see [How matching works](https://github.com/Avotrix/Vulnerix#how-matching-works)).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem?
+      options:
+        - False positive (matched, but my version is not affected)
+        - False negative (my version is affected, but no match)
+        - Wrong CERT-In advisory shown
+    validations:
+      required: true
+  - type: input
+    id: ids
+    attributes:
+      label: CVE or CERT-In advisory ID
+      placeholder: "CVE-2026-12345 or CIVN-2026-0123"
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Tech stack entry (vendor / product / version)
+      placeholder: "fortinet / fortios / 7.2.5"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do you think the match is wrong?
+      description: Link the vendor advisory or NVD page that shows the affected versions.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vulnerix version
+      placeholder: "3.0.0"

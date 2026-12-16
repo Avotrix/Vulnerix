@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in Vulnerix does not work as expected.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems go to [private reporting](https://github.com/Avotrix/Vulnerix/security/advisories/new), not here.**
+        Please remove passwords, API keys, IP addresses and customer names from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vulnerix version
+      placeholder: "3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Server operating system
+      options:
+        - Ubuntu / Debian
+        - Other Linux
+        - Windows 10 / 11
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Installer / upgrade
+        - Web app / dashboard
+        - CVE download (NVD / CERT-In)
+        - Email alerts and digests
+        - Assets and Windows agent
+        - AI remediation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Installer output, browser console errors, or job logs. This is shown as code.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed secrets and personal data from this report.
+          required: true
