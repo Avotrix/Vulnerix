@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { 
   LayoutDashboard, Users, ShieldCheck, Activity, Settings, 
-  Database, HeartPulse, ChevronLeft, ChevronRight, Shield,
+  Database, HeartPulse, ChevronLeft, ChevronRight, Shield, Link2, CloudDownload, CreditCard,
   LogOut, Menu
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,9 @@ const navItems = [
   { icon: Settings, label: 'System Config', path: '/admin/panel?tab=config', section: 'config' },
   { icon: Database, label: 'Database Viewer', path: '/admin/panel?tab=database', section: 'database' },
   { icon: HeartPulse, label: 'System Health', path: '/admin/panel?tab=health', section: 'health' },
+  { icon: Link2, label: 'CVE Mapping', path: '/admin/panel?tab=mappings', section: 'mappings' },
+  { icon: CloudDownload, label: 'Agent Management', path: '/admin/panel?tab=agent-updates', section: 'agent-updates' },
+  { icon: CreditCard, label: 'Plans', path: '/admin/panel?tab=plans', section: 'plans' },
 ];
 
 const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {

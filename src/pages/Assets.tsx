@@ -1,0 +1,210 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, Monitor, Plus, Search } from "lucide-react";
+import DashboardLayout from "@/components/layout/DashboardLayout";
+import AddAssetModal from "@/components/modals/AddAssetModal";
+import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { Agent, AgentPlatform, agentPlatform, assetsApi, compareVersions, isAgentOnline, Tenant } from "@/lib/assetsApi";
+import { planById, plansApi, TenantPlanUsage } from "@/lib/plans";
+
+const Assets = () => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [vulnCounts, setVulnCounts] = useState<Record<string, number>>({});
+  // latest release per platform: Mac and Windows agents are versioned separately
+  const [latestAgents, setLatestAgents] = useState<Record<AgentPlatform, string | null>>({ windows: null, macos: null, linux: null });
+  const latestFor = (x: { os_name: string | null }) => latestAgents[agentPlatform(x.os_name)];
+  const [whatsNewFor, setWhatsNewFor] = useState<Agent | null>(null);
+  const [planUsage, setPlanUsage] = useState<TenantPlanUsage[]>([]);
+  const [profileUsage, setProfileUsage] = useState<{ plan: "free" | "basic" | "advance"; name: string; tenant_name: string; tenant_name: string; asset_limit: number; assets_used: number } | null>(null);
+  useEffect(() => { plansApi.usage().then(setPlanUsage).catch(() => setPlanUsage([])); plansApi.profile().then(setProfileUsage).catch(() => setProfileUsage(null)); }, [agents]);
+  useEffect(() => {
+    Promise.all([assetsApi.latestAgentVersion("windows"), assetsApi.latestAgentVersion("macos"), assetsApi.latestAgentVersion("linux")])
+      .then(([windows, macos, linux]) => setLatestAgents({ windows, macos, linux }));
+  }, []);
+  const [loading, setLoading] = useState(true);
+  const [client, setClient] = useState("all");
+  const [search, setSearch] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [t, a, c, vc] = await Promise.all([
+        assetsApi.listTenants(),
+        assetsApi.listAgents(),
+        assetsApi.softwareCounts(),
+        assetsApi.vulnCounts().catch(() => ({} as Record<string, number>)),
+      ]);
+      setTenants(t);
+      setAgents(a);
+      setCounts(c);
+      setVulnCounts(vc);
+    } catch (e) {
+      toast({ title: "Could not load assets", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const tenantName = useMemo(() => Object.fromEntries(tenants.map((t) => [t.id, t.name])), [tenants]);
+
+  const rows = agents.filter((a) => {
+    if (client !== "all" && a.tenant_id !== client) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [a.hostname, a.os_name, a.os_build, a.logged_on_user, a.ip_primary].some((v) => (v || "").toLowerCase().includes(q));
+  });
+
+  const planRows = profileUsage ? [profileUsage] : [];
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-display font-bold text-foreground">Assets</h1>
+            <p className="text-muted-foreground">{rows.length} assets</p>
+          </div>
+          <Button variant="accent" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Asset
+          </Button>
+        </div>
+
+        {planRows.map((u) => {
+          const full = u.assets_used >= u.asset_limit;
+          const near = !full && u.assets_used >= 8;
+          return (
+            <div key="profile-plan" className={`rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm ${full ? "border-destructive bg-destructive/5" : near ? "border-amber-500 bg-amber-50 dark:bg-amber-950/20" : "border-border bg-muted/30"}`}>
+              <div>
+                You are on the <span className="font-semibold">{planById(u.plan).name}</span> plan
+                {" · "}{u.assets_used} / {u.asset_limit} assets used
+                {full && <span className="text-destructive font-medium"> · limit reached, new PCs cannot be added</span>}
+              </div>
+              <Button size="sm" variant={full || near ? "accent" : "outline"} onClick={() => navigate("/pricing")}>
+                {u.plan === "advance" ? "Need more assets?" : "View plans / Upgrade"}
+              </Button>
+            </div>
+          );
+        })}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Select value={client} onValueChange={setClient}>
+            <SelectTrigger className="w-full sm:w-64">
+              <SelectValue placeholder="All clients" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All clients</SelectItem>
+              {tenants.map((t) => (
+                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="relative max-w-md flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input className="pl-9" placeholder="Search hostname, OS, user, IP" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center min-h-[300px]">
+            <Loader2 className="h-8 w-8 animate-spin text-accent" />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground">
+            <Monitor className="h-10 w-10 mx-auto mb-3" />
+            No assets yet. Use Add Asset to enroll a PC.
+          </div>
+        ) : (
+          <div className="rounded-lg border border-border bg-background">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Hostname</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>OS</TableHead>
+                  <TableHead>Software</TableHead>
+                  <TableHead>Vulnerabilities</TableHead>
+                  <TableHead>Agent version</TableHead>
+                <TableHead>Last seen</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((a) => {
+                  const online = isAgentOnline(a);
+                  return (
+                    <TableRow key={a.id} className="cursor-pointer" onClick={() => navigate(`/assets/${a.id}`)}>
+                      <TableCell className="font-medium">{a.hostname || a.id}</TableCell>
+                      <TableCell>{tenantName[a.tenant_id] || "—"}</TableCell>
+                      <TableCell>{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</TableCell>
+                      <TableCell>{counts[a.id] ?? 0}</TableCell>
+                      <TableCell>{(vulnCounts[a.id] ?? 0) > 0 ? <Badge variant="destructive">{vulnCounts[a.id]}</Badge> : 0}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {a.agent_version || "—"}
+                        {a.update_status && ["pending", "downloading", "installing"].includes(a.update_status) ? (
+                          <Badge variant="outline" className="ml-2">Updating to {a.update_target_version || latestFor(a)}</Badge>
+                        ) : a.update_status === "failed" ? (
+                          <Badge variant="destructive" className="ml-2" title={a.update_message || ""}>Update failed</Badge>
+                        ) : latestFor(a) && a.agent_version && compareVersions(a.agent_version, latestFor(a)) < 0 ? (
+                          <button type="button" title={`Latest is ${latestFor(a)}. Click for what's new`}
+                            onClick={(e) => { e.stopPropagation(); setWhatsNewFor(a); }}>
+                            <Badge variant="outline" className="ml-2 border-amber-500 text-amber-600 cursor-pointer hover:bg-amber-50">Update available</Badge>
+                          </button>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "Never"}</TableCell>
+                      <TableCell>
+                        {a.status === "retired" ? (
+                          <Badge variant="secondary">Retired</Badge>
+                        ) : (
+                          <Badge variant={online ? "default" : "outline"}>{online ? "Online" : "Offline"}</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+      <AddAssetModal
+        isOpen={addOpen}
+        onClose={() => {
+          setAddOpen(false);
+          load();
+        }}
+        tenants={tenants}
+        defaultTenantId={client !== "all" ? client : undefined}
+        onTenantsChanged={load}
+      />
+      <WhatsNewDialog open={!!whatsNewFor} onOpenChange={(o) => { if (!o) setWhatsNewFor(null); }}
+        installed={whatsNewFor?.agent_version ?? null} hostname={whatsNewFor?.hostname ?? null}
+        platform={agentPlatform(whatsNewFor?.os_name)} />
+    </DashboardLayout>
+  );
+};
+
+export default Assets;
+
+
+
+

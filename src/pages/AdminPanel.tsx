@@ -14,6 +14,9 @@ import AuditLogs from "@/components/admin/AuditLogs";
 import SystemConfig from "@/components/admin/SystemConfig";
 import DatabaseViewer from "@/components/admin/DatabaseViewer";
 import SystemHealth from "@/components/admin/SystemHealth";
+import AssetMappings from "@/components/admin/AssetMappings";
+import AgentUpdates from "@/components/admin/AgentUpdates";
+import AdminPlans from "@/components/admin/AdminPlans";
 
 const AdminPanel = () => {
   const navigate = useNavigate();
@@ -62,6 +65,12 @@ const AdminPanel = () => {
         return <DatabaseViewer />;
       case 'health':
         return <SystemHealth />;
+      case 'mappings':
+        return <AssetMappings />;
+      case 'agent-updates':
+        return <AgentUpdates />;
+      case 'plans':
+        return <AdminPlans />;
       default:
         return <AdminOverview />;
     }

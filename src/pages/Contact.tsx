@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { MyEntitlements, plansApi } from "@/lib/plans";
 import { Mail, MessageSquare, Send, Phone, MapPin, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +15,10 @@ import { useAuth } from "@/contexts/AuthContext";
 const Contact = () => {
   const { toast } = useToast();
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [myPlan, setMyPlan] = useState<MyEntitlements | null>(null);
+  useEffect(() => { plansApi.mine().then(setMyPlan); }, []);
+  const noSupport = !!myPlan && myPlan.support_hours === null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [formData, setFormData] = useState({
@@ -125,7 +131,6 @@ const Contact = () => {
                 <Mail className="h-5 w-5 text-accent" />
               </div>
               <h3 className="font-semibold text-navy mb-1">Email</h3>
-              <p className="text-sm text-muted-foreground">support@vulnerix.com</p>
             </motion.div>
 
             <motion.div
@@ -183,11 +188,21 @@ const Contact = () => {
                     </div>
                     <div>
                       <h2 className="text-lg font-semibold text-navy">Send a Message</h2>
-                      <p className="text-sm text-muted-foreground">We'll respond within 24 hours</p>
+                      <p className="text-sm text-muted-foreground">
+                        {!myPlan ? "" : noSupport
+                          ? "Support is not included in the Free plan."
+                          : `${myPlan.name} plan: we respond within ${myPlan.support_hours} business hours.`}
+                      </p>
                     </div>
                   </div>
                 </div>
 
+                {noSupport && (
+                  <div className="mx-6 mt-6 rounded-lg border border-amber-500 bg-amber-50 dark:bg-amber-950/20 p-4 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span>Your organization is on the Free plan, which does not include support. Upgrade to Basic (24 business hours) or Advance (12 business hours).</span>
+                    <Button size="sm" variant="accent" onClick={() => navigate("/pricing")}>View plans</Button>
+                  </div>
+                )}
                 <form onSubmit={handleSubmit} className="p-6 space-y-5">
             <input type="text" name="website" id="vx-website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -243,7 +258,7 @@ const Contact = () => {
                   </div>
 
                   <div className="pt-2">
-                    <Button type="submit" variant="accent" className="w-full sm:w-auto" disabled={isSubmitting}>
+                    <Button type="submit" variant="accent" className="w-full sm:w-auto" disabled={isSubmitting || noSupport}>
                       {isSubmitting ? (
                         'Sending...'
                       ) : (
