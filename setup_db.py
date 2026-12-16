@@ -73,7 +73,7 @@ def connect():
         )
     except psycopg2.OperationalError as e:
         print(f"[ERROR] Cannot connect to PostgreSQL at {env('POSTGRES_HOST','localhost')}:{env('POSTGRES_PORT','5433')}: {str(e).strip()}")
-        print("        Check POSTGRES_PORT/POSTGRES_PASSWORD in .env and that the db port is published (see README, step 2).")
+        print("        Check POSTGRES_PORT/POSTGRES_PASSWORD in .env and that the db port is published (see docs/install.md).")
         sys.exit(1)
     conn.autocommit = False
     return conn

@@ -26,7 +26,7 @@ By taking part you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 You need Node.js 18+, Python 3.8+ and Docker.
 
-1. Install a working Vulnerix with the installer (see the [README](README.md#install)). This gives you the database, Supabase and a filled-in `.env`.
+1. Install a working Vulnerix with the installer (see the [Install guide](docs/install.md)). This gives you the database, Supabase and a filled-in `.env`.
 2. Web app:
    ```bash
    npm ci
