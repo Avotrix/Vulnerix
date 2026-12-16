@@ -47,7 +47,7 @@ Out of scope:
 
 - Vulnerabilities in third-party software Vulnerix uses (Supabase, Postgres, Docker, npm or Python packages). Please report those to the upstream project. If Vulnerix uses an affected version in a way that is exploitable, that is in scope.
 - Wrong or missing CVE data from NVD or CERT-In. Please open a normal issue for matching problems.
-- Issues that need a deployment to ignore the hardening steps in the README's [Security notes](README.md#security-notes), such as exposing the database or Supabase Studio to the internet.
+- Issues that need a deployment to ignore the hardening steps in the [Security notes](docs/security.md), such as exposing the database or Supabase Studio to the internet.
 - Denial of service through traffic volume, social engineering, and physical attacks.
 
 ## Safe harbour

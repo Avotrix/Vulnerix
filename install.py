@@ -335,7 +335,7 @@ def questions(args):
         s["mail_vals"], s["mail_on"] = configure_mail.collect()
     # 8. Supabase Studio (database admin web page)
     print("\n  Supabase Studio is a web page with full access to the database (one shared password).")
-    print("  Stopped is safer; it can be started any time (see README, 'Supabase Studio').")
+    print("  Stopped is safer; it can be started any time (see docs/install.md, 'Supabase Studio').")
     s["studio"] = vx.yes("Keep Supabase Studio running?", False)
     print("\n  All questions answered. The rest runs on its own (about 10-20 minutes).")
     return s
@@ -413,7 +413,7 @@ def start_supabase(s):
         vx.ok("Supabase Studio running (database admin web page, password = DASHBOARD_PASSWORD in the Supabase .env)")
     else:
         vx.compose("stop", "studio", check=False, capture=True)
-        vx.ok("Supabase Studio stopped (start it when needed, see README)")
+        vx.ok("Supabase Studio stopped (start it when needed, see docs/install.md)")
 
 
 def admin_account_exists(email):
@@ -611,7 +611,7 @@ def first_data_and_check(s):
     if s["studio"]:
         print("  Supabase Studio: " + s["api_url"] + "  (user 'supabase', password = DASHBOARD_PASSWORD in the Supabase .env)")
     else:
-        print("  Supabase Studio: stopped (see README, 'Supabase Studio')")
+        print("  Supabase Studio: stopped (see docs/install.md, 'Supabase Studio')")
     print("=======================================================\n")
 
 
