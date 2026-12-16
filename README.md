@@ -1,5 +1,7 @@
 # Vulnerix v3.0.0
 
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+
 **Supported agents in this release: Windows.** Agent installers are in the `download/` folder (latest version only, checksums in `download/SHA256SUMS`).
 
 ## Add a machine (asset)
@@ -373,3 +375,13 @@ Vulnerix/
 # Uninstall
 
 In the Supabase folder: `docker compose down` (add `-v` and delete `volumes/db/data` to remove all data). Remove the web app: `docker rm -f vulnerix-frontend`. Remove the scheduled jobs (`sudo crontab -e` on Linux, Task Scheduler folder "Vulnerix" on Windows). Then delete the folders.
+
+# License
+
+Copyright (C) 2026 Avotrix.
+
+Vulnerix is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License v3.0](LICENSE) as published by the Free Software Foundation.
+
+In short: you may use, self-host, modify and share Vulnerix, including commercially. If you distribute it, or let others use a modified version over a network (for example as a hosted service), you must make the complete source of your version available under the same license.
+
+Vulnerix is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license for details.
