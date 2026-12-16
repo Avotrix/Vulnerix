@@ -2,7 +2,7 @@ import { ReactNode, useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { 
   LayoutDashboard, FileText, Package, Settings, 
-  LogOut, User, ChevronDown, Bell, Phone, Shield, Trash2
+  LogOut, User, ChevronDown, Bell, Phone, Shield, Trash2, Monitor, Building2
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -234,6 +234,8 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
     { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
     { icon: FileText, label: 'Advisories', path: '/advisories' },
     { icon: Package, label: 'Tech Stack', path: '/tech-stack' },
+    { icon: Monitor, label: 'Assets', path: '/assets' },
+    { icon: Building2, label: 'Clients', path: '/clients' },
     { icon: Phone, label: 'Contact', path: '/contact' },
   ];
 

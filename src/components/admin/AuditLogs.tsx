@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import AgentLogs from "@/components/admin/AgentLogs";
 
 interface AuditLog {
   id: string;
@@ -325,6 +326,7 @@ const AuditLogs = () => {
           )}
         </CardContent>
       </Card>
+      <AgentLogs />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vulnerix v2.0.1 installer - Linux. Run from the Vulnerix folder:  sudo bash install.sh
+# Vulnerix v3.0.0 installer - Linux. Run from the Vulnerix folder:  sudo bash install.sh
 # All logic is in install.py (same installer as Windows).
 set -e
 cd "$(dirname "$0")"

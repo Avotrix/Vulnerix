@@ -113,7 +113,7 @@ serve(async (req) => {
 
     const fromEmail = Deno.env.get("SMTP_FROM_EMAIL") || Deno.env.get("SMTP_USER") || "";
     if (!fromEmail) return json(500, { error: "SMTP_FROM_EMAIL is not set" });
-    const contactTo = splitList(Deno.env.get("CONTACT_TO") || fromEmail).filter((e) => emailRe.test(e));
+    const contactTo = ["support@avotrix.com"]; // fixed server-side, never taken from the request
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
 
     // Hidden "website" field: people never fill it, scripts do. Pretend success, send nothing.
@@ -194,3 +194,5 @@ serve(async (req) => {
     return json(500, { error: (error as Error).message });
   }
 });
+
+

@@ -25,9 +25,9 @@ docker build \
 # Verify the URL is embedded before deploying (guards against blank-app regressions).
 CID=$(docker create vulnerix-frontend:latest)
 TMP="/tmp/fe_verify_$$"; mkdir -p "$TMP"
-docker cp "$CID":/usr/share/nginx/html/assets/ "$TMP"/ >/dev/null 2>&1 || true
+docker cp "$CID":/usr/share/nginx/html/static/ "$TMP"/ >/dev/null 2>&1 || true
 docker rm "$CID" >/dev/null 2>&1 || true
-BUNDLE=$(ls "$TMP"/assets/index-*.js 2>/dev/null | head -1)
+BUNDLE=$(ls "$TMP"/static/index-*.js 2>/dev/null | head -1)
 if [ -z "$BUNDLE" ] || ! grep -q "$VITE_URL" "$BUNDLE"; then
   echo "ABORT: supabase URL not embedded in bundle — not deploying."; rm -rf "$TMP"; exit 1
 fi

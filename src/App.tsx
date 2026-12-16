@@ -13,9 +13,13 @@ import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import Advisories from "./pages/Advisories";
 import TechStack from "./pages/TechStack";
+import Assets from "./pages/Assets";
+import AssetDetail from "./pages/AssetDetail";
+import Clients from "./pages/Clients";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Contact from "./pages/Contact";
+import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
 import AdminLogin from "./pages/AdminLogin";
 import AdminPanel from "./pages/AdminPanel";
@@ -110,6 +114,30 @@ const AppRoutes = () => {
         } 
       />
       <Route 
+        path="/assets" 
+        element={
+          <ProtectedRoute>
+            <Assets />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/assets/:agentId" 
+        element={
+          <ProtectedRoute>
+            <AssetDetail />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/clients" 
+        element={
+          <ProtectedRoute>
+            <Clients />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
         path="/profile" 
         element={
           <ProtectedRoute>
@@ -134,6 +162,14 @@ const AppRoutes = () => {
         } 
       />
       {/* Redirect old inventory route to tech-stack */}
+      <Route
+        path="/pricing"
+        element={
+          <ProtectedRoute>
+            <Pricing />
+          </ProtectedRoute>
+        }
+      />
       <Route path="/inventory" element={<Navigate to="/tech-stack" replace />} />
       
       {/* Admin Routes - Separate from user routes */}
