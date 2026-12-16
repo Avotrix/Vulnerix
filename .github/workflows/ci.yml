@@ -37,7 +37,6 @@ jobs:
     # errors. Make these blocking once they are fixed.
     name: Web app (lint and type-check, advisory)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,9 +45,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Lint
+        continue-on-error: true
         run: npm run lint
       - name: Type-check
-        if: always()
+        continue-on-error: true
         run: npm run typecheck
 
   python:
