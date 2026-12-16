@@ -34,6 +34,10 @@ Note: Vulnerix collect minimum telemetry ping to help us understand product usag
 
 Version: **3.0.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
+# Demo
+
+https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
+
 ---
 
 # Install
