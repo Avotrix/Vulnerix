@@ -1,1 +1,6 @@
+8749ac3f49e0d35ac71e3ee25e23a3b5862ef83bf4d9e4bc3cce349147ddf0f6  ./mac/install.sh
+5a0fd60151bcb693cfaabccadc82dc1753d222f412a0acfdbff76c688cef8f99  ./mac/jamf-install.sh
+7145c9ddc415481fd3660b3e5dd68a57440716fdc26838232e3e4f22485e92ca  ./mac/README.txt
+946d333626a7b5b9fdb2f599a1c333355358d3a2c5c76d68d3d10b4164d48c08  ./mac/uninstall.sh
+9d150d5811a47601a5aefc3ba28e5087f140eaa5980ce8f4f8de2fcc2303fa72  ./mac/VulnerixAgent
 3a52c08c1485318d9fbcc5841e5ada9bd5f6100913e60d44bcc5d7838197dfef  ./windows/VulnerixAgent-1.0.3.msi

@@ -9,7 +9,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MAX_BODY_BYTES = 25 * 1024 * 1024;
 const ENROLL_RATE_LIMIT_PER_MIN = 30;
 // Agent platforms offered by this release (set by the release build).
-const AGENT_PLATFORMS = "windows".split(",");
+const AGENT_PLATFORMS = "windows,mac".split(",");
 const osPlatform = (os: string) => /windows/i.test(os) ? "windows" : /mac|darwin/i.test(os) ? "mac" : "linux";
 
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {

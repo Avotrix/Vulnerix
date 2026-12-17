@@ -8,8 +8,8 @@ Only the latest release receives security fixes. Please upgrade before reporting
 
 | Version | Supported |
 |---|---|
-| 3.0.x (latest) | Yes |
-| 2.x and earlier | No |
+| 3.1.x (latest) | Yes |
+| 3.0.x and earlier | No |
 
 ## Reporting a vulnerability
 
@@ -23,7 +23,7 @@ Report it privately in one of these ways:
 Please include:
 
 - The Vulnerix version and how it is installed (Linux or Windows, Docker version)
-- The affected component (web app, Supabase edge function, Python job, installer, Windows agent)
+- The affected component (web app, Supabase edge function, Python job, installer, Windows or macOS agent)
 - Steps to reproduce, a proof of concept, and the impact you expect
 - Whether the issue is already public or known to others
 
@@ -41,7 +41,7 @@ Please give us a reasonable time to fix the issue before disclosing it publicly.
 In scope:
 
 - The Vulnerix web app, edge functions, database policies and Python jobs in this repository
-- The installers (`install.py`, `install.sh`, `install.ps1`) and the Windows agent installer published in `download/`
+- The installers (`install.py`, `install.sh`, `install.ps1`) and the Windows and macOS agent installers published in `download/`
 
 Out of scope:
 
