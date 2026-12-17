@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 | | |
 |---|---|
 | **Tech stack matching** | Add products and versions by hand; matches refresh on your schedule |
-| **Assets and agents** | Windows agent reports installed software, hardware and network details ([guide](docs/assets.md)) |
+| **Assets and agents** | Lightweight Windows agent (about 17 MB of memory, ~0.01% CPU) reports installed software, hardware and network details ([guide](docs/assets.md)) |
 | **Clients** | Group assets per customer, made for MSSPs |
 | **NVD + CERT-In feeds** | Daily download of new and changed CVEs and CERT-In advisories |
 | **Dashboard and advisories** | See affected products, severities and advisories in one place |

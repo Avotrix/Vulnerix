@@ -4,6 +4,10 @@
 
 **Supported agents in this release: Windows.** Agent installers are in the [`download/`](../download) folder (latest version only, checksums in `download/SHA256SUMS`).
 
+## A lightweight agent
+
+The agent is built to run unnoticed on everyday machines. In our tests on a Windows laptop with a 10th-generation Intel Core i5 and 8 GB of RAM, it used about **17 MB of memory** and around **0.01% CPU**.
+
 ## Add a machine (asset)
 
 1. Install Vulnerix (see [Install](install.md)) and sign in.
