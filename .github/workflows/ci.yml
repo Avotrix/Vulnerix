@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web app (tests and build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: http://localhost:8000
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+  web-quality:
+    # Reported but not yet blocking: the codebase has existing lint and type
+    # errors. Make these blocking once they are fixed.
+    name: Web app (lint and type-check, advisory)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        continue-on-error: true
+        run: npm run lint
+      - name: Type-check
+        continue-on-error: true
+        run: npm run typecheck
+
+  python:
+    name: Python jobs and installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt ruff
+      - name: Syntax check
+        run: python -m compileall -q -x 'node_modules' .
+      - name: Ruff (errors that break at runtime)
+        run: ruff check --select E9,F63,F7,F82 --target-version py38 .
