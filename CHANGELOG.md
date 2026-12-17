@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: missed vulnerabilities for pre-release versions.** A version such as `8.1.2-beta` or `8.1.2rc1` is now treated as coming before `8.1.2`, so CVEs fixed in `8.1.2` are reported for it. Before, it was treated as equal to `8.1.2` and the CVE was missed.
+- **Fixed: missed vulnerabilities for letter versions.** OpenSSL-style versions such as `1.1.1w` are now ordered correctly (`1.1.1 < 1.1.1w < 1.1.1x < 1.1.2`). Before, `1.1.1w` and `1.1.1x` were treated as equal, so a CVE fixed in `1.1.1x` was missed for `1.1.1w`.
+- **Fixed: false matches for versions written with a "v".** `v2.0` is now read as `2.0`. Before, it was read as `0` and matched old CVEs.
+- These fixes apply to both tech stack matching (`cve-engine`) and asset matching (`asset-cve-match`). Run the installer again, or `deploy-functions.sh` / `deploy-functions.ps1`, to deploy them, then refresh matches.
+- The version and CPE matching code is now in `matching.ts` in each of the two edge function folders, with tests in `tests/matching.test.ts`.
+
 ## v3.0.0 (December 2026)
 
 Vulnerix v3 adds asset management. Install a small agent on your machines to see their software, hardware and network details and match them against NVD and CERT-In vulnerabilities.
