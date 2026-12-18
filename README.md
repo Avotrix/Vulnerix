@@ -7,6 +7,9 @@
 <p align="center">
   <a href="https://github.com/Avotrix/Vulnerix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Avotrix/Vulnerix?sort=semver"></a>
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/License-AGPL_v3-blue.svg"></a>
+  <a href="https://github.com/Avotrix/Vulnerix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Avotrix/Vulnerix/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Avotrix/Vulnerix/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/Avotrix/Vulnerix/actions/workflows/codeql.yml/badge.svg"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Avotrix/Vulnerix"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Avotrix/Vulnerix/badge"></a>
   <a href="https://github.com/Avotrix/Vulnerix/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/Avotrix/Vulnerix"></a>
   <a href="https://github.com/Avotrix/Vulnerix/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Avotrix/Vulnerix?style=social"></a>
 </p>
