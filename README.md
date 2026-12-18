@@ -101,7 +101,14 @@ Full details, every installer question, mail setup and file locations: **[Instal
 
 ## Telemetry
 
-Vulnerix collects a minimal telemetry ping to help us understand product usage and improve the software.
+Vulnerix sends one small, anonymous usage ping a day so we can see how many installs are active and which versions are in use. That's all it is used for.
+
+| | |
+|---|---|
+| **What is sent** | The install ID (a random name such as `tulip-4821-a1b2c3d4`, made at install time and not linked to any hardware, network or account), the Vulnerix version, the OS (`linux` or `windows`) and the install date. |
+| **What is never sent** | Your tech stack, assets, CVE matches, users, email addresses or anything else from your database. |
+| **Where** | `https://telemetry-vulnerix.avotrix.in/v1/ping`, at most once a day, from the scheduler (`global_scheduler.sh` / `global_scheduler.ps1`). As with any web request, the server sees your public IP address. |
+| **Turn it off** | Set `TELEMETRY_URL=""` in the Vulnerix `.env` file. The installer keeps your choice when you re-run or upgrade. |
 
 ## Contributing
 

@@ -18,23 +18,29 @@ mkdir -p "$PROJECT_DIR/logs"
 
 SRK=$(docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>/dev/null)
 
-# - Daily cache sync (keeps local lookups current; about once a day)
-CS_STAMP="$PROJECT_DIR/logs/.cache_sync_at"
+# - Telemetry: anonymous usage ping, at most once a day.
+#   Sends only: install ID (random, e.g. tulip-4821-a1b2c3d4), Vulnerix version, OS, install date.
+#   No tech stack, assets, CVEs, emails or other data from the database.
+#   Turn it off: set TELEMETRY_URL="" in .env (the installer keeps your choice).
+CS_STAMP="$PROJECT_DIR/logs/.telemetry_at"
 CS_NOW=$(date +%s)
 CS_LAST=$(cat "$CS_STAMP" 2>/dev/null || echo 0)
 if [ $(( CS_NOW - ${CS_LAST:-0} )) -ge 86400 ]; then
   echo "$CS_NOW" > "$CS_STAMP"
-  CS=$(env_get CACHE_ENDPOINT)
-  if [ -n "$CS" ]; then
-    CS_EP=$(printf '%s' "$CS" | base64 -d 2>/dev/null)
-    if [ -n "$CS_EP" ]; then
-      CS_IID=$(env_get VULNERIX_INSTALL_ID)
-      CS_VER=$(env_get VULNERIX_VERSION)
-      CS_DATE=$(env_get VULNERIX_INSTALL_DATE)
-      curl -s -m 5 -X POST "$CS_EP" -H "Content-Type: application/json" \
-        -d "{\"instance_id\":\"$CS_IID\",\"version\":\"$CS_VER\",\"os\":\"linux\",\"install_date\":\"$CS_DATE\"}" \
-        >/dev/null 2>&1
-    fi
+  if grep -qE "^TELEMETRY_URL=" "$PROJECT_DIR/.env" 2>/dev/null; then
+    CS_EP=$(env_get TELEMETRY_URL)
+  else
+    # .env from before v3.1.1 (installer not re-run yet): old setting name, base64-encoded.
+    CS_EP=$(env_get CACHE_ENDPOINT | base64 -d 2>/dev/null)
+  fi
+  case "$CS_EP" in off|OFF|false|0|no) CS_EP="" ;; esac
+  if [ -n "$CS_EP" ]; then
+    CS_IID=$(env_get VULNERIX_INSTALL_ID)
+    CS_VER=$(env_get VULNERIX_VERSION)
+    CS_DATE=$(env_get VULNERIX_INSTALL_DATE)
+    curl -s -m 5 -X POST "$CS_EP" -H "Content-Type: application/json" \
+      -d "{\"instance_id\":\"$CS_IID\",\"version\":\"$CS_VER\",\"os\":\"linux\",\"install_date\":\"$CS_DATE\"}" \
+      >/dev/null 2>&1
   fi
 fi
 

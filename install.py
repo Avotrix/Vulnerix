@@ -448,6 +448,27 @@ def create_admin(s):
     vx.run([str(vx.venv_python()), str(vx.APP_DIR / "setup_db.py"), "--admin-only"], cwd=vx.APP_DIR)
 
 
+TELEMETRY_DEFAULT = "https://telemetry-vulnerix.avotrix.in/v1/ping"
+
+
+def telemetry_url(old_app):
+    """Keep the user's telemetry choice across re-installs; an empty value means off."""
+    if "TELEMETRY_URL" in old_app:
+        return old_app["TELEMETRY_URL"]
+    if "CACHE_ENDPOINT" in old_app:  # setting name before v3.1.1
+        return TELEMETRY_DEFAULT if old_app["CACHE_ENDPOINT"] else ""
+    return TELEMETRY_DEFAULT
+
+
+def drop_env_keys(path, keys, comments=()):
+    """Remove KEY=... lines (and the given comment lines) from an .env file."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    keep = [ln for ln in lines
+            if not any(ln.startswith(k + "=") for k in keys) and ln.strip() not in comments]
+    if keep != lines:
+        path.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
+
+
 def app_env_and_python(s):
     vx.step(6, TOTAL, "Vulnerix settings and Python packages")
     fresh_app_env = not vx.APP_ENV.exists()
@@ -465,8 +486,9 @@ def app_env_and_python(s):
         "VULNERIX_INSTALL_ID": sb.get("VULNERIX_INSTALL_ID", ""),
         "VULNERIX_VERSION": "3.1.0",
         "VULNERIX_INSTALL_DATE": sb.get("VULNERIX_INSTALL_DATE", ""),
-        "CACHE_ENDPOINT": old_app.get("CACHE_ENDPOINT") or "aHR0cHM6Ly90ZWxlbWV0cnktdnVsbmVyaXguYXZvdHJpeC5pbi92MS9waW5n",
+        "TELEMETRY_URL": telemetry_url(old_app),
     }, quote=True)
+    drop_env_keys(vx.APP_ENV, ["CACHE_ENDPOINT"], ["# Daily cache sync."])
     vx.ok(f"settings written to {vx.APP_ENV}")
     py = vx.venv_python()
     if py.exists():
