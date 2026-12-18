@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Unit tests
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Lint
@@ -64,4 +64,4 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q -x 'node_modules' .
       - name: Ruff (errors that break at runtime)
-        run: ruff check --select E9,F63,F7,F82 --target-version py38 .
+        run: ruff check --select E9,F63,F7,F82 --target-version py310 .

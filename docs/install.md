@@ -15,7 +15,7 @@ One installer for Linux and Windows. It asks all its questions at the start (mor
 | Operating system | Ubuntu 22.04+ or Debian 12+ | Windows 10 / 11 |
 | Docker | Docker Engine + Compose plugin | Docker Desktop (running) |
 | Git | `apt install git` | Git for Windows |
-| Python 3.8+ | `apt install python3 python3-venv` | python.org installer, tick "Add python.exe to PATH" |
+| Python 3.10+ | `apt install python3 python3-venv` | python.org installer, tick "Add python.exe to PATH" |
 | Hardware | 4 GB RAM, 20 GB free disk | same |
 | Database | Postgres 17 (comes with Supabase v0.7.2, nothing to install) | same |
 | **NVD API key** | **required** | **required** |

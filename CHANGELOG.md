@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Python 3.10 or newer is now required** (was 3.8). Current versions of the Python packages Vulnerix uses no longer support 3.8 and 3.9. The installer stops with a clear message on older Python, and on upgrade it rebuilds a `.venv` that was made with an older Python.
+- The web app is now built with Node.js 24 LTS (was Node 18, which is end-of-life). The built web app is the same.
+
 ## v3.1.0 (December 2026)
 
 Vulnerix v3.1 adds the macOS agent and fixes version matching.
