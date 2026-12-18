@@ -1,11 +1,12 @@
-# Dev deploy: fresh install on the dev Docker host for every PR and merge
+# Dev deploy: fresh install on the Windows dev host for every PR and merge
 
-`.github/workflows/dev-deploy.yml` deploys Vulnerix from scratch on the dev Docker host and tests it:
+`.github/workflows/dev-deploy.yml` deploys Vulnerix from scratch on the dev host (Windows, Docker Desktop)
+and tests it:
 
 - **when:** a pull request is opened or updated (not drafts), a pull request is **approved**, a change is
   merged to `main`, or by hand (Actions > Dev deploy > Run workflow)
-- **what:** `deploy/dev/redeploy.sh` removes the previous dev deployment (containers, database, Supabase
-  folder, cron jobs), copies the code under test, runs `install.py` with no questions, then runs
+- **what:** `deploy/dev/redeploy.ps1` removes the previous dev deployment (containers, database, Supabase
+  folder, scheduled tasks), copies the code under test, runs `install.py` with no questions, then runs
   `check_install.py --quick` and `deploy/dev/smoke_test.py` (web app, built-in API address, SPA routes,
   API gateway, admin login, admin role, an edge function, CVE table)
 - **result:** a comment on the pull request (updated on each run; a merge adds a new one) and the job summary.
@@ -13,27 +14,31 @@
 
 Pull requests from forks never run on the host: the job is skipped for them.
 
-## One-time setup of the host (192.168.100.33)
+Containers of other projects are never removed. Vulnerix uses fixed container names (`supabase-db`,
+`supabase-kong`, ...), so if another Supabase install on the host holds them, the run stops with a message
+and changes nothing.
+
+## One-time setup of the host (192.168.102.1)
 
 The host is on a private network, so GitHub's own runners cannot reach it. A **self-hosted runner** on the
 host picks up the job instead. It only makes outgoing HTTPS connections to GitHub; nothing is opened inbound.
 
-1. Prerequisites (Ubuntu/Debian):
+1. Install on the host: Docker Desktop (WSL 2 backend, "Start Docker Desktop when you sign in" on),
+   Git for Windows, Python 3.12 ("Add python.exe to PATH"), PowerShell 7:
 
-   ```bash
-   sudo apt install -y git python3 python3-venv cron curl
-   # Docker Engine + Compose v2: https://docs.docker.com/engine/install/
-   sudo useradd -m -s /bin/bash vxrunner
-   sudo usermod -aG docker vxrunner
+   ```powershell
+   winget install -e --id Docker.DockerDesktop
+   winget install -e --id Git.Git
+   winget install -e --id Python.Python.3.12
+   winget install -e --id Microsoft.PowerShell
    ```
 
-2. Install the runner as that user: GitHub > Avotrix/Vulnerix > Settings > Actions > Runners >
-   **New self-hosted runner** > Linux, and run the commands shown there as `vxrunner`. When
-   `config.sh` asks for labels, add **`vulnerix-dev`**. Then install it as a service:
-
-   ```bash
-   sudo ./svc.sh install vxrunner && sudo ./svc.sh start
-   ```
+2. Runner: GitHub > Avotrix/Vulnerix > Settings > Actions > Runners > **New self-hosted runner** > Windows.
+   Run the commands shown there in an elevated PowerShell, in `C:\actions-runner`. When `config.cmd` asks:
+   labels: **`vulnerix-dev`**; run as service: **Y**, with the **Windows account that runs Docker Desktop**
+   (it must be an administrator, because the installer registers Task Scheduler jobs, and a member of
+   `docker-users`). Docker Desktop only runs while that account is signed in, so keep it signed in
+   (or turn on automatic sign-in for it).
 
 3. Repository secrets (Settings > Secrets and variables > Actions > Secrets):
 
@@ -46,7 +51,7 @@ host picks up the job instead. It only makes outgoing HTTPS connections to GitHu
 
    | Variable | Default |
    |---|---|
-   | `DEV_HOST` | `192.168.100.33` (address users open; the web app is built with it) |
+   | `DEV_HOST` | `192.168.102.1` (address users open; the web app is built with it) |
    | `DEV_ADMIN_EMAIL` | `admin@vulnerix.dev` |
 
 5. Recommended for a public repository: Settings > Actions > General > *Fork pull request workflows from
@@ -54,10 +59,8 @@ host picks up the job instead. It only makes outgoing HTTPS connections to GitHu
 
 ## On the host
 
-- Deployment folder: `~vxrunner/vulnerix-dev/` (`Vulnerix/` and `supabase/`). It is wiped on every run.
-- Web app `http://192.168.100.33:8080`, API `http://192.168.100.33:8000`. Ports 8080, 8000, 8443 and 5433 must be free.
-- Mail is off and Supabase Studio is stopped. The first CVE download covers the current year only, so it
-  finishes quickly.
-- Any container named `supabase-*` or `vulnerix-frontend` on the host is removed before each deployment
-  (their database files on disk are not touched, except those under the deployment folder).
+- Deployment folder: `C:\vulnerix-dev\` (`Vulnerix\` and `supabase\`). It is wiped on every run.
+- Web app `http://192.168.102.1:8080`, API `http://192.168.102.1:8000`. Ports 8080, 8000, 8443 and 5433 must be
+  free; allow 8080 and 8000 in Windows Firewall to open the app from other PCs.
+- Mail is off and Supabase Studio is stopped. The first CVE download covers the current year only.
 - Runs queue one at a time. A run takes about 10 to 20 minutes.
