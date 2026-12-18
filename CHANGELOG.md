@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## v3.1.0 (December 2026)
+
+Vulnerix v3.1 adds the macOS agent and fixes version matching.
+
+- **Agents in this release:** Windows and macOS. Add Asset offers only these operating systems, and the server refuses enrollment from any other.
+- **macOS agent:** add a Mac from **Assets > Add Asset > Mac**. The agent, its install and uninstall scripts and a script for Jamf or another MDM are in `download/mac/`.
+- **Agent installers:** the latest version of each supported agent is in the `download/` folder, with checksums in `download/SHA256SUMS`.
 
 - **Fixed: missed vulnerabilities for pre-release versions.** A version such as `8.1.2-beta` or `8.1.2rc1` is now treated as coming before `8.1.2`, so CVEs fixed in `8.1.2` are reported for it. Before, it was treated as equal to `8.1.2` and the CVE was missed.
 - **Fixed: missed vulnerabilities for letter versions.** OpenSSL-style versions such as `1.1.1w` are now ordered correctly (`1.1.1 < 1.1.1w < 1.1.1x < 1.1.2`). Before, `1.1.1w` and `1.1.1x` were treated as equal, so a CVE fixed in `1.1.1x` was missed for `1.1.1w`.

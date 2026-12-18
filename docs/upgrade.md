@@ -8,11 +8,11 @@ Back up the database first:
 - Linux: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc > /root/vulnerix_before_upgrade.dump`
 - Windows: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc -f /tmp/before.dump ; docker cp supabase-db:/tmp/before.dump C:\Vulnerix\vulnerix_before_upgrade.dump`
 
-### From an earlier v2.0.1 package
+### From an earlier v2.0.1 or v3.x package
 
 1. Unzip the new package over the existing `Vulnerix` folder (same path). Your `.env`, `.venv`, logs and the Supabase folder are not in the package, so they are kept.
-   - Linux: `cd /opt/vulnerix && sudo unzip -o /path/to/Vulnerix-v3.0.0.zip`
-   - Windows: `Expand-Archive C:\path\to\Vulnerix-v3.0.0.zip -DestinationPath C:\Vulnerix -Force`
+   - Linux: `cd /opt/vulnerix && sudo unzip -o /path/to/Vulnerix-v3.1.0.zip`
+   - Windows: `Expand-Archive C:\path\to\Vulnerix-v3.1.0.zip -DestinationPath C:\Vulnerix -Force`
 2. Run the installer again. Saved answers are offered as defaults (press Enter).
 3. What the installer does on such an upgrade:
    - removes files and edge functions that the new package no longer ships (for example the unused Splunk function);
