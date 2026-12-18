@@ -45,7 +45,7 @@ host picks up the job instead. It only makes outgoing HTTPS connections to GitHu
    | Secret | Value |
    |---|---|
    | `NVD_API_KEY` | an NVD API key (the installer checks it with NVD) |
-   | `DEV_ADMIN_PASSWORD` | password of the dev admin account: 12+ characters, upper, lower, digit, special; not containing `admin`, `password`, `vulnerix` |
+   | `DEV_ADMIN_PASSWORD` | optional. Without it, the first run generates a password for the dev admin account and keeps it on the host in `C:\vulnerix-dev-secrets\admin-password.txt` (Administrators only). If set: 12+ characters, upper, lower, digit, special; not containing `admin`, `password`, `vulnerix` |
 
 4. Optional repository variables (same page, Variables tab):
 

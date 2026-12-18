@@ -43,7 +43,7 @@ jobs:
         id: deploy
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-          VX_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}
+          VX_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}  # optional, see docs/dev-deploy.md
           VX_ADMIN_EMAIL: ${{ vars.DEV_ADMIN_EMAIL }}
           VX_HOST: ${{ vars.DEV_HOST || '192.168.102.1' }}
           VX_REPORT: ${{ runner.temp }}\dev-deploy-report.md

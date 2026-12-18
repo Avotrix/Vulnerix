@@ -10,8 +10,9 @@
 #   3. runs install.py with no questions
 #   4. runs check_install.py --quick and deploy/dev/smoke_test.py
 #
-# Required environment: NVD_API_KEY, VX_ADMIN_PASSWORD (12+ chars, upper, lower, digit, special)
-# Optional: VX_ADMIN_EMAIL (admin@vulnerix.dev), VX_HOST (192.168.102.1), VX_WEB_PORT (8080),
+# Required environment: NVD_API_KEY
+# Optional: VX_ADMIN_PASSWORD (else one is generated once and kept in $VX_PASSWORD_FILE on this host),
+#           VX_PASSWORD_FILE (C:\vulnerix-dev-secrets\admin-password.txt), VX_ADMIN_EMAIL (admin@vulnerix.dev), VX_HOST (192.168.102.1), VX_WEB_PORT (8080),
 #           VX_API_PORT (8000), VX_DEV_ROOT (C:\vulnerix-dev), VX_NVD_START_YEAR (this year),
 #           VX_REPORT (file for the Markdown summary)
 $ErrorActionPreference = 'Continue'
@@ -33,7 +34,26 @@ $LogDir    = Join-Path (Opt 'RUNNER_TEMP' $env:TEMP) 'vulnerix-dev-logs'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 
 if (-not $env:NVD_API_KEY)       { Write-Host 'NVD_API_KEY is not set (add it as a repository secret)'; exit 1 }
-if (-not $env:VX_ADMIN_PASSWORD) { Write-Host 'VX_ADMIN_PASSWORD is not set (add DEV_ADMIN_PASSWORD as a repository secret)'; exit 1 }
+
+# Dev admin password: the DEV_ADMIN_PASSWORD secret if set, else one generated on the first run and kept
+# on this host only (readable by Administrators and SYSTEM), so it stays the same across deployments.
+$PwFile = Opt 'VX_PASSWORD_FILE' 'C:\vulnerix-dev-secrets\admin-password.txt'
+if (-not $env:VX_ADMIN_PASSWORD) {
+  if (-not (Test-Path $PwFile)) {
+    $dir = Split-Path $PwFile
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    icacls $dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+    $sets = 'ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '#%+-=@_'
+    $all = -join $sets
+    $chars = @($sets | ForEach-Object { $_[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($_.Length)] })
+    $chars += 1..16 | ForEach-Object { $all[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($all.Length)] }
+    $pw = -join ($chars | Sort-Object { [System.Security.Cryptography.RandomNumberGenerator]::GetInt32(1000000) })
+    Set-Content -Path $PwFile -Value $pw -NoNewline -Encoding ascii
+    Write-Host "Generated the dev admin password and saved it in $PwFile"
+  }
+  $env:VX_ADMIN_PASSWORD = (Get-Content $PwFile -Raw).Trim()
+}
+Write-Host "::add-mask::$($env:VX_ADMIN_PASSWORD)"
 if ($Root.TrimEnd('\').Length -le 3 -or $Root.TrimEnd('\') -eq $env:USERPROFILE) { Write-Host "VX_DEV_ROOT must be a folder of its own, not $Root"; exit 1 }
 
 function Under-Root($path) { $path -and $path.Replace('/', '\').ToLower().StartsWith($Root.TrimEnd('\').ToLower() + '\') }
