@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""End-to-end smoke test of a running Vulnerix install. Used by deploy/dev/redeploy.sh.
+
+  smoke_test.py <path to supabase/docker/.env>
+
+Environment: VX_WEB_URL, VX_API_URL (as this machine reaches them), VX_PUBLIC_API_URL (the address
+baked into the web app), VX_ADMIN_EMAIL, VX_ADMIN_PASSWORD. Prints PASS / FAIL per check, never secrets.
+Exit code 1 when any check fails.
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+results = []
+
+
+def rec(ok, name, note=""):
+    results.append(ok)
+    print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  ({note})" if note else ""), flush=True)
+
+
+def http(url, data=None, headers=None, timeout=30):
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+    except Exception as e:  # connection refused, timeout
+        return 0, str(e)
+
+
+def read_env(path):
+    vals = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$", line)
+        if m:
+            vals[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+    return vals
+
+
+def main():
+    sb = read_env(sys.argv[1])
+    anon = sb.get("ANON_KEY", "")
+    web = os.environ["VX_WEB_URL"].rstrip("/")
+    api = os.environ["VX_API_URL"].rstrip("/")
+    public_api = os.environ.get("VX_PUBLIC_API_URL", "").rstrip("/")
+    email, pw = os.environ["VX_ADMIN_EMAIL"], os.environ["VX_ADMIN_PASSWORD"]
+    print("\nVulnerix smoke test")
+
+    # Web app: page, built JavaScript, address baked into the build, SPA deep links.
+    code, page = http(f"{web}/")
+    rec(code == 200 and 'id="root"' in page, "web app serves the page", f"HTTP {code}")
+    scripts = re.findall(r'src="(/assets/[^"]+\.js)"', page)
+    if scripts:
+        code, js = http(f"{web}{scripts[0]}")
+        rec(code == 200 and len(js) > 1000, "web app JavaScript bundle loads", f"HTTP {code}, {len(js) // 1024} KB")
+        if public_api:
+            rec(public_api in js, "web app is built with the right API address", public_api)
+    else:
+        rec(False, "web app JavaScript bundle loads", "no /assets/*.js in the page")
+    code, deep = http(f"{web}/dashboard")
+    rec(code == 200 and 'id="root"' in deep, "deep links open the app (SPA routing)", f"HTTP {code}")
+
+    # API gateway and auth.
+    h = {"apikey": anon}
+    code, _ = http(f"{api}/auth/v1/health", headers=h)
+    rec(code == 200, "auth service healthy through the API gateway", f"HTTP {code}")
+    code, body = http(f"{api}/rest/v1/", headers={**h, "Authorization": f"Bearer {anon}"})
+    rec(code == 200, "REST API answers", f"HTTP {code}")
+
+    # Admin login, then calls as that user.
+    token = ""
+    for _ in range(3):  # GoTrue can need a moment right after start
+        code, body = http(f"{api}/auth/v1/token?grant_type=password", {"email": email, "password": pw}, headers=h)
+        if code == 200:
+            token = json.loads(body).get("access_token", "")
+            break
+        time.sleep(5)
+    rec(bool(token), "admin can log in", f"HTTP {code}")
+    if token:
+        uh = {**h, "Authorization": f"Bearer {token}"}
+        code, body = http(f"{api}/rest/v1/user_roles?select=role", headers=uh)
+        roles = [r.get("role") for r in json.loads(body)] if code == 200 else []
+        rec("admin" in roles, "logged-in admin has the admin role", f"HTTP {code}, roles={roles}")
+        code, body = http(f"{api}/functions/v1/install-info", {}, headers=uh, timeout=60)
+        ver = json.loads(body).get("version", "") if code == 200 else ""
+        rec(code == 200, "edge function install-info answers a logged-in user", f"HTTP {code}, version {ver or '?'}")
+        code, _ = http(f"{api}/rest/v1/nvd_cves?select=cve_id&limit=1", headers=uh)
+        rec(code == 200, "CVE table readable by a logged-in user", f"HTTP {code}")
+
+    fails = results.count(False)
+    print(f"\n  {results.count(True)} passed, {fails} failed")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

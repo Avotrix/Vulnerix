@@ -1,0 +1,90 @@
+name: Dev deploy
+
+# Fresh deployment of Vulnerix on the dev Docker host, then install check and smoke test.
+# Runs on a self-hosted runner installed on that host (label: vulnerix-dev), because the
+# host is on a private network that GitHub's own runners cannot reach.
+# Setup: docs/dev-deploy.md
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# One dev host: deployments queue up, one at a time, never cancelled half-way.
+concurrency:
+  group: vulnerix-dev-host
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Fresh deploy and test on dev host
+    # Never run code from forks on the dev host. For reviews, only an approval triggers a run.
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'pull_request_review' || github.event.review.state == 'approved') &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: [self-hosted, linux, vulnerix-dev]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Deploy and test
+        id: deploy
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          VX_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}
+          VX_ADMIN_EMAIL: ${{ vars.DEV_ADMIN_EMAIL }}
+          VX_HOST: ${{ vars.DEV_HOST || '192.168.100.33' }}
+          VX_REPORT: ${{ runner.temp }}/dev-deploy-report.md
+        run: bash deploy/dev/redeploy.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          f="${{ runner.temp }}/dev-deploy-report.md"
+          { echo "## Dev deploy: ${{ steps.deploy.outcome }}"; [ -f "$f" ] && cat "$f"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post result on the pull request
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          REPORT: ${{ runner.temp }}/dev-deploy-report.md
+          OUTCOME: ${{ steps.deploy.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- vulnerix-dev-deploy -->';
+            const { owner, repo } = context.repo;
+            const sha = context.payload.pull_request?.head.sha || context.sha;
+            let prs = context.payload.pull_request ? [context.payload.pull_request.number] : [];
+            if (!prs.length && context.eventName === 'push') {
+              const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: sha });
+              prs = data.map(p => p.number);
+            }
+            if (!prs.length) { core.info('No pull request to comment on.'); return; }
+            const ok = process.env.OUTCOME === 'success';
+            const trigger = { pull_request: 'PR update', pull_request_review: 'PR approval', push: 'merge to main' }[context.eventName] || context.eventName;
+            const report = fs.existsSync(process.env.REPORT) ? fs.readFileSync(process.env.REPORT, 'utf8') : '_No report: the job stopped before the deployment ran._';
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const body = `${marker}\n### ${ok ? '✅' : '❌'} Dev deploy ${ok ? 'passed' : 'failed'} (${trigger}, \`${sha.slice(0, 7)}\`)\n\n` +
+              `Fresh deployment of Vulnerix on the dev Docker host. [Full log](${run})\n\n${report}`;
+            for (const issue_number of prs) {
+              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+              const mine = comments.find(c => c.body?.startsWith(marker) && c.user?.type === 'Bot');
+              if (mine && context.eventName !== 'push') {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              }
+            }
