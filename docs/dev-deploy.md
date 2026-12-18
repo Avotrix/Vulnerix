@@ -23,8 +23,9 @@ and changes nothing.
 The host is on a private network, so GitHub's own runners cannot reach it. A **self-hosted runner** on the
 host picks up the job instead. It only makes outgoing HTTPS connections to GitHub; nothing is opened inbound.
 
-1. Install on the host: Docker Desktop (WSL 2 backend, "Start Docker Desktop when you sign in" on),
-   Git for Windows, Python 3.12 ("Add python.exe to PATH"), PowerShell 7:
+1. Install on the host (the VM needs nested virtualization, CPU type `host`): Docker Desktop (WSL 2
+   backend, "Start Docker Desktop when you sign in" on), Git for Windows, Python 3.12 ("Add python.exe to
+   PATH"; not 3.13+ while `psycopg2-binary` is 2.9.9), PowerShell 7:
 
    ```powershell
    winget install -e --id Docker.DockerDesktop
@@ -34,11 +35,17 @@ host picks up the job instead. It only makes outgoing HTTPS connections to GitHu
    ```
 
 2. Runner: GitHub > Avotrix/Vulnerix > Settings > Actions > Runners > **New self-hosted runner** > Windows.
-   Run the commands shown there in an elevated PowerShell, in `C:\actions-runner`. When `config.cmd` asks:
-   labels: **`vulnerix-dev`**; run as service: **Y**, with the **Windows account that runs Docker Desktop**
-   (it must be an administrator, because the installer registers Task Scheduler jobs, and a member of
-   `docker-users`). Docker Desktop only runs while that account is signed in, so keep it signed in
-   (or turn on automatic sign-in for it).
+   Download and extract it to `C:\actions-runner`, then configure it without a service:
+
+   ```powershell
+   .\config.cmd --unattended --url https://github.com/Avotrix/Vulnerix --token <token> --name vulnerix-dev-102-1 --labels vulnerix-dev --work _work --replace
+   ```
+
+   Docker Desktop only runs inside a signed-in session, so the runner runs there too: a scheduled task
+   starts `C:\actions-runner\run.cmd` **at log on** of the admin account, **with highest privileges**
+   (the installer registers Task Scheduler jobs as SYSTEM). Keep that account signed in: disconnect from
+   Remote Desktop instead of signing out. Sleep is off, and Windows Update does not restart the host while
+   someone is signed in. After a restart, sign in once and everything starts again.
 
 3. Secrets: keep them on the host in `C:\vulnerix-dev-secrets\`, or as repository secrets (Settings > Secrets and variables > Actions > Secrets):
 
