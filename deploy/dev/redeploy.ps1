@@ -10,7 +10,7 @@
 #   3. runs install.py with no questions
 #   4. runs check_install.py --quick and deploy/dev/smoke_test.py
 #
-# Required environment: NVD_API_KEY
+# NVD API key: NVD_API_KEY, else the file $VX_NVD_KEY_FILE on this host (C:\vulnerix-dev-secrets\nvd-api-key.txt)
 # Optional: VX_ADMIN_PASSWORD (else one is generated once and kept in $VX_PASSWORD_FILE on this host),
 #           VX_PASSWORD_FILE (C:\vulnerix-dev-secrets\admin-password.txt), VX_ADMIN_EMAIL (admin@vulnerix.dev), VX_HOST (192.168.102.1), VX_WEB_PORT (8080),
 #           VX_API_PORT (8000), VX_DEV_ROOT (C:\vulnerix-dev), VX_NVD_START_YEAR (this year),
@@ -33,7 +33,10 @@ $Report    = Opt 'VX_REPORT' (Join-Path $env:TEMP 'vulnerix-dev-report.md')
 $LogDir    = Join-Path (Opt 'RUNNER_TEMP' $env:TEMP) 'vulnerix-dev-logs'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 
-if (-not $env:NVD_API_KEY)       { Write-Host 'NVD_API_KEY is not set (add it as a repository secret)'; exit 1 }
+$NvdFile = Opt 'VX_NVD_KEY_FILE' 'C:\vulnerix-dev-secrets\nvd-api-key.txt'
+if (-not $env:NVD_API_KEY -and (Test-Path $NvdFile)) { $env:NVD_API_KEY = (Get-Content $NvdFile -Raw).Trim() }
+if (-not $env:NVD_API_KEY) { Write-Host "::error::No NVD API key: set the NVD_API_KEY secret or put the key in $NvdFile on this host"; exit 1 }
+Write-Host "::add-mask::$($env:NVD_API_KEY)"
 
 # Dev admin password: the DEV_ADMIN_PASSWORD secret if set, else one generated on the first run and kept
 # on this host only (readable by Administrators and SYSTEM), so it stays the same across deployments.

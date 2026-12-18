@@ -40,11 +40,11 @@ host picks up the job instead. It only makes outgoing HTTPS connections to GitHu
    `docker-users`). Docker Desktop only runs while that account is signed in, so keep it signed in
    (or turn on automatic sign-in for it).
 
-3. Repository secrets (Settings > Secrets and variables > Actions > Secrets):
+3. Secrets: keep them on the host in `C:\vulnerix-dev-secrets\`, or as repository secrets (Settings > Secrets and variables > Actions > Secrets):
 
    | Secret | Value |
    |---|---|
-   | `NVD_API_KEY` | an NVD API key (the installer checks it with NVD) |
+   | `NVD_API_KEY` | optional if the key is in `C:\vulnerix-dev-secrets\nvd-api-key.txt` on the host (Administrators only); the secret wins when both exist. The installer checks the key with NVD |
    | `DEV_ADMIN_PASSWORD` | optional. Without it, the first run generates a password for the dev admin account and keeps it on the host in `C:\vulnerix-dev-secrets\admin-password.txt` (Administrators only). If set: 12+ characters, upper, lower, digit, special; not containing `admin`, `password`, `vulnerix` |
 
 4. Optional repository variables (same page, Variables tab):
