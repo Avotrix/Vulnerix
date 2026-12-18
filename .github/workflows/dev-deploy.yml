@@ -1,8 +1,9 @@
 name: Dev deploy
 
 # Fresh deployment of Vulnerix on the dev Docker host, then install check and smoke test.
-# Runs on a self-hosted Windows runner installed on that host (label: vulnerix-dev), because
-# the host is on a private network that GitHub's own runners cannot reach.
+# Runs on a self-hosted runner installed on that host (label: vulnerix-dev), because the host
+# is on a private network that GitHub's own runners cannot reach. Linux hosts use
+# deploy/dev/redeploy.sh, Windows hosts deploy/dev/redeploy.ps1.
 # Setup: docs/dev-deploy.md
 
 on:
@@ -32,7 +33,7 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository) &&
       (github.event_name != 'pull_request_review' || github.event.review.state == 'approved') &&
       (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    runs-on: [self-hosted, windows, vulnerix-dev]
+    runs-on: [self-hosted, vulnerix-dev]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -45,24 +46,28 @@ jobs:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           VX_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}  # optional, see docs/dev-deploy.md
           VX_ADMIN_EMAIL: ${{ vars.DEV_ADMIN_EMAIL }}
-          VX_HOST: ${{ vars.DEV_HOST || '192.168.102.1' }}
-          VX_REPORT: ${{ runner.temp }}\dev-deploy-report.md
-        shell: pwsh
-        run: ./deploy/dev/redeploy.ps1
+          VX_HOST: ${{ vars.DEV_HOST || '192.168.101.2' }}
+          VX_REPORT: ${{ runner.temp }}/dev-deploy-report.md
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -NoProfile -File deploy/dev/redeploy.ps1
+          else
+            bash deploy/dev/redeploy.sh
+          fi
 
       - name: Job summary
         if: always()
-        shell: pwsh
+        shell: bash
         run: |
-          $f = Join-Path $env:RUNNER_TEMP 'dev-deploy-report.md'
-          "## Dev deploy: ${{ steps.deploy.outcome }}" | Add-Content $env:GITHUB_STEP_SUMMARY
-          if (Test-Path $f) { Get-Content $f | Add-Content $env:GITHUB_STEP_SUMMARY }
+          f="$RUNNER_TEMP/dev-deploy-report.md"
+          { echo "## Dev deploy: ${{ steps.deploy.outcome }}"; [ -f "$f" ] && cat "$f"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post result on the pull request
         if: always()
         uses: actions/github-script@v7
         env:
-          REPORT: ${{ runner.temp }}\dev-deploy-report.md
+          REPORT: ${{ runner.temp }}/dev-deploy-report.md
           OUTCOME: ${{ steps.deploy.outcome }}
         with:
           script: |
