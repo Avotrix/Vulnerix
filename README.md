@@ -55,7 +55,7 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 
 ## Quick start
 
-You need Docker, Git, Python 3.8+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.1.0.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
+You need Docker, Git, Python 3.10+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.1.0.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
 
 **Linux (Ubuntu 22.04+ / Debian 12+)**
 

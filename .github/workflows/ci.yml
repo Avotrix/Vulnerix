@@ -64,4 +64,4 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q -x 'node_modules' .
       - name: Ruff (errors that break at runtime)
-        run: ruff check --select E9,F63,F7,F82 --target-version py38 .
+        run: ruff check --select E9,F63,F7,F82 --target-version py310 .

@@ -41,8 +41,10 @@ OBSOLETE_FUNCTIONS = ["splunk-advisories"]
 
 def check_prereqs():
     vx.step(1, TOTAL, "Checking prerequisites and older installs")
-    if sys.version_info < (3, 8):
-        vx.fail("Python 3.8 or newer is required.")
+    if sys.version_info < (3, 10):
+        vx.fail(f"Python 3.10 or newer is required (this is Python {sys.version.split()[0]}).",
+                "Linux: Ubuntu 22.04+ and Debian 12+ include it. Windows: install the latest Python from "
+                "https://www.python.org/downloads/ and tick 'Add python.exe to PATH'.")
     vx.ok(f"Python {sys.version.split()[0]}")
     for tool, hint in (("docker", "Install Docker Engine (Linux) or Docker Desktop (Windows)."),
                        ("git", "Install Git: Linux 'apt install git', Windows https://git-scm.com/download/win")):
@@ -467,6 +469,15 @@ def app_env_and_python(s):
     }, quote=True)
     vx.ok(f"settings written to {vx.APP_ENV}")
     py = vx.venv_python()
+    if py.exists():
+        # A .venv made by an older Python (3.8/3.9) cannot install the current packages: rebuild it.
+        r = vx.run([str(py), "-c", "import sys; print(sys.version_info >= (3, 10))"], check=False, capture=True)
+        if r.returncode != 0 or (r.stdout or "").strip() != "True":
+            shutil.rmtree(vx.APP_DIR / ".venv", ignore_errors=True)
+            if py.exists():
+                vx.fail("Could not remove the old Python environment (.venv).",
+                        "Stop the Vulnerix scheduled tasks, delete the .venv folder, and run the installer again.")
+            vx.ok("old Python environment (.venv) removed; creating a new one")
     if not py.exists():
         r = vx.run([sys.executable, "-m", "venv", str(vx.APP_DIR / ".venv")], check=False, capture=True)
         if r.returncode != 0:
