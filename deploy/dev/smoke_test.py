@@ -57,14 +57,21 @@ def main():
     # Web app: page, built JavaScript, address baked into the build, SPA deep links.
     code, page = http(f"{web}/")
     rec(code == 200 and 'id="root"' in page, "web app serves the page", f"HTTP {code}")
-    scripts = re.findall(r'src="(/assets/[^"]+\.js)"', page)
+    # Vite's assetsDir is "static" in this repo, so don't assume /assets/.
+    scripts = re.findall(r'<script[^>]+src="(/[^"]+\.js)"', page)
     if scripts:
         code, js = http(f"{web}{scripts[0]}")
         rec(code == 200 and len(js) > 1000, "web app JavaScript bundle loads", f"HTTP {code}, {len(js) // 1024} KB")
         if public_api:
-            rec(public_api in js, "web app is built with the right API address", public_api)
+            # The address can sit in a split chunk: also look in preloaded chunks.
+            found = public_api in js
+            for extra in re.findall(r'<link[^>]+href="(/[^"]+\.js)"', page)[:10]:
+                if found:
+                    break
+                found = public_api in http(f"{web}{extra}")[1]
+            rec(found, "web app is built with the right API address", public_api)
     else:
-        rec(False, "web app JavaScript bundle loads", "no /assets/*.js in the page")
+        rec(False, "web app JavaScript bundle loads", "no <script src=...js> in the page")
     code, deep = http(f"{web}/dashboard")
     rec(code == 200 and 'id="root"' in deep, "deep links open the app (SPA routing)", f"HTTP {code}")
 
@@ -72,8 +79,11 @@ def main():
     h = {"apikey": anon}
     code, _ = http(f"{api}/auth/v1/health", headers=h)
     rec(code == 200, "auth service healthy through the API gateway", f"HTTP {code}")
-    code, body = http(f"{api}/rest/v1/", headers={**h, "Authorization": f"Bearer {anon}"})
-    rec(code == 200, "REST API answers", f"HTTP {code}")
+    # The OpenAPI root (/rest/v1/) is closed to the public key in current
+    # Supabase, so ask PostgREST for one table row instead. RLS may give an
+    # empty list or a refusal: either is an answer from PostgREST.
+    code, body = http(f"{api}/rest/v1/nvd_cves?select=cve_id&limit=1", headers={**h, "Authorization": f"Bearer {anon}"})
+    rec(code in (200, 401, 403) and body.lstrip()[:1] in ("[", "{"), "REST API answers", f"HTTP {code}")
 
     # Admin login, then calls as that user.
     token = ""
