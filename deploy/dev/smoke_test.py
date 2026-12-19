@@ -74,6 +74,10 @@ def main():
         rec(False, "web app JavaScript bundle loads", "no <script src=...js> in the page")
     code, deep = http(f"{web}/dashboard")
     rec(code == 200 and 'id="root"' in deep, "deep links open the app (SPA routing)", f"HTTP {code}")
+    # /assets/<id> is an app route (an asset's page); the web server must not
+    # treat it as a folder of files and answer with its own bare 404.
+    code, deep = http(f"{web}/assets/agt_smoke_test")
+    rec(code == 200 and 'id="root"' in deep, "asset page link opens the app", f"HTTP {code}")
 
     # API gateway and auth.
     h = {"apikey": anon}
