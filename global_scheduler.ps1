@@ -28,6 +28,16 @@ function Post($fn, $body, $srk) {
     } catch { return "ERROR: $($_.Exception.Message)" }
 }
 
+# ---- CPE lookups: programs reported by agents that Vulnerix doesn't know yet are looked up in the NVD
+#      CPE dictionary (cpe_worker.py). Started in the background so the jobs below aren't delayed; the worker
+#      holds a lock file, so a run that starts while the previous one is still busy exits at once.
+New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDir "logs") | Out-Null
+$CpePy = if (Test-Path (Join-Path $ProjectDir ".venv\Scripts\python.exe")) { ".venv\Scripts\python.exe" } else { "python" }
+try {
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy cpe_worker.py >> logs\cpe_worker.log 2>&1" `
+        -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
+} catch { Write-Output "$(& $Stamp) global_scheduler[cpe]: could not start cpe_worker.py: $($_.Exception.Message)" }
+
 $Srk = (docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>$null | Out-String).Trim()
 
 # ---- Telemetry: anonymous usage ping, at most once a day.
