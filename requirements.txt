@@ -1,4 +1,4 @@
-requests==2.32.3
+requests==2.34.2
 python-dotenv==1.2.4
 psycopg2-binary==2.9.13
 beautifulsoup4==4.15.0

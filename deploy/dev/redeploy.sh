@@ -25,6 +25,10 @@
 #   VX_REPORT           file to write the Markdown summary to
 set -uo pipefail
 
+# One deploy at a time on this host, even if a second runner is ever added.
+exec 9>"${TMPDIR:-/tmp}/vulnerix-dev-deploy.lock"
+flock 9
+
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT="${VX_DEV_ROOT:-$HOME/vulnerix-dev}"
 APP="$ROOT/Vulnerix"
