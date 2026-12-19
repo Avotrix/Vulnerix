@@ -206,6 +206,27 @@ describe("affected block (CNA data)", () => {
     expect(affectedBlockApplies(null, keys, "3.0")).toBe(false);
   });
 
+  it("reads version == lessThan as everything before lessThan (Chrome CNA style)", () => {
+    const vr = { version: "145.0.7632.45", lessThan: "145.0.7632.45", status: "affected", versionType: "custom" };
+    expect(affectedRangeHit(vr, "144.0.7559.59")).toBe(true);
+    expect(affectedRangeHit(vr, "145.0.7632.45")).toBe(false);
+    expect(affectedRangeHit(vr, "146.0.1")).toBe(false);
+  });
+
+  it("leaves an entry with only unaffected versions to the CPE data (Mozilla style)", () => {
+    const moz = [
+      {
+        source: "security@mozilla.org",
+        affectedData: [{ vendor: "Mozilla", product: "Firefox", versions: [{ version: "147.0.2", status: "unaffected" }] }],
+      },
+    ];
+    expect(affectedEval(moz, new Set(["mozilla|firefox"]), "147.0", "security@mozilla.org")).toEqual({
+      present: false,
+      hit: false,
+      own: false,
+    });
+  });
+
   it("reports present, hit and own for the CVE's own CNA", () => {
     expect(affectedEval(aff, keys, "3.0", "vendor@example.com")).toEqual({ present: true, hit: true, own: true });
     expect(affectedEval(aff, keys, "3.2", "someone-else")).toEqual({ present: true, hit: false, own: false });
