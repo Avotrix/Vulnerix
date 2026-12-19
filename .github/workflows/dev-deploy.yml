@@ -19,10 +19,10 @@ permissions:
   contents: read
   pull-requests: write
 
-# One dev host: deployments queue up, one at a time, never cancelled half-way.
-concurrency:
-  group: vulnerix-dev-host
-  cancel-in-progress: false
+# No concurrency group on purpose: a group keeps only ONE pending run and
+# cancels the others, so PRs updated close together lost their deploy. Runs
+# queue on the single self-hosted runner instead, and redeploy.sh takes a host
+# lock in case a second runner is ever added.
 
 jobs:
   deploy:
