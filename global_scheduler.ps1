@@ -30,16 +30,27 @@ function Post($fn, $body, $srk) {
 
 $Srk = (docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>$null | Out-String).Trim()
 
-# ---- Daily cache sync (keeps local lookups current; about once a day)
-$CsStampFile = Join-Path $ProjectDir "logs\.cache_sync_at"
+# ---- Telemetry: anonymous usage ping, at most once a day.
+#      Sends only: install ID (random, e.g. tulip-4821-a1b2c3d4), Vulnerix version, OS, install date.
+#      No tech stack, assets, CVEs, emails or other data from the database.
+#      Turn it off: set TELEMETRY_URL="" in .env (the installer keeps your choice).
+$CsStampFile = Join-Path $ProjectDir "logs\.telemetry_at"
 $CsNow = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $CsLast = if (Test-Path $CsStampFile) { [int64]((Get-Content $CsStampFile -Raw).Trim()) } else { 0 }
 if (($CsNow - $CsLast) -ge 86400) {
     Set-Content -Path $CsStampFile -Value "$CsNow" -Encoding ASCII
-    $CsEnc = Get-EnvValue (Join-Path $ProjectDir ".env") "CACHE_ENDPOINT"
-    if ($CsEnc) {
+    $EnvFile = Join-Path $ProjectDir ".env"
+    $CsEp = ""
+    if ((Test-Path $EnvFile) -and (Select-String -Path $EnvFile -Pattern "^TELEMETRY_URL=" -Quiet)) {
+        $CsEp = Get-EnvValue $EnvFile "TELEMETRY_URL"
+    } else {
+        # .env from before v3.1.1 (installer not re-run yet): old setting name, base64-encoded.
+        $CsEnc = Get-EnvValue $EnvFile "CACHE_ENDPOINT"
+        if ($CsEnc) { try { $CsEp = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($CsEnc)) } catch { $CsEp = "" } }
+    }
+    if (@("off", "false", "0", "no") -contains $CsEp.ToLower()) { $CsEp = "" }
+    if ($CsEp) {
         try {
-            $CsEp = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($CsEnc))
             $CsBody = @{
                 instance_id  = (Get-EnvValue (Join-Path $ProjectDir ".env") "VULNERIX_INSTALL_ID")
                 version      = (Get-EnvValue (Join-Path $ProjectDir ".env") "VULNERIX_VERSION")

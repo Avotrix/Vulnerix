@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Telemetry is now documented and clearly named.** The daily usage ping's setting is renamed from `CACHE_ENDPOINT` (base64-encoded) to `TELEMETRY_URL` (plain text), and the README lists exactly what is sent. Turning it off (`TELEMETRY_URL=""`) is now kept when the installer is re-run; before, re-running the installer turned it back on. Existing installs that turned it off with an empty `CACHE_ENDPOINT` stay off.
 - **Python 3.10 or newer is now required** (was 3.8). Current versions of the Python packages Vulnerix uses no longer support 3.8 and 3.9. The installer stops with a clear message on older Python, and on upgrade it rebuilds a `.venv` that was made with an older Python.
 - The web app is now built with Node.js 24 LTS (was Node 18, which is end-of-life). The built web app is the same.
 
