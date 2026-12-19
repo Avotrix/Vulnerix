@@ -1,6 +1,5 @@
 -- Vulnerix session changes
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
-\restrict Jm2qh0J6d8sqFmFtVFUvhHcNeIT500NcbRhtuAlqfAN6IWOc5Jn9i1v6f1hl0n8
 CREATE TABLE public.ai_provider_config (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     user_id uuid NOT NULL,
@@ -57,7 +56,6 @@ GRANT ALL ON TABLE public.app_secrets TO service_role;
 GRANT ALL ON TABLE public.match_watermark TO anon;
 GRANT ALL ON TABLE public.match_watermark TO authenticated;
 GRANT ALL ON TABLE public.match_watermark TO service_role;
-\unrestrict Jm2qh0J6d8sqFmFtVFUvhHcNeIT500NcbRhtuAlqfAN6IWOc5Jn9i1v6f1hl0n8
 CREATE OR REPLACE FUNCTION public.save_ai_key(p_provider text, p_model text, p_key text)
  RETURNS void
  LANGUAGE plpgsql
