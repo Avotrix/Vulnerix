@@ -37,6 +37,11 @@ except ImportError:
 NVD_API_BASE      = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 RESULTS_PER_PAGE  = 2000   # NVD max per request
 RATE_LIMIT_DELAY  = 0.6    # seconds between requests
+MAX_RETRIES       = 5      # per request, for timeouts / 429 / 5xx
+RETRY_WAITS       = (10, 20, 40, 60, 60)
+
+# Windows that could not be fetched completely; main() exits non-zero if any.
+INCOMPLETE: list[str] = []
 MIN_YEAR          = 2019
 BATCH_SIZE        = 500    # rows per DB upsert batch
 
@@ -192,12 +197,30 @@ def fetch_cves_in_window(api_key: str, start_dt: datetime, end_dt: datetime) -> 
 
     all_cves: list[dict] = []
     total_results = None
+    window = f"{params['pubStartDate'][:10]}..{params['pubEndDate'][:10]}"
 
     while True:
-        try:
-            resp = requests.get(NVD_API_BASE, headers=headers, params=params, timeout=30)
-        except requests.RequestException as e:
-            print(f"\n[WARN] Request failed: {e}")
+        resp = None
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                resp = requests.get(NVD_API_BASE, headers=headers, params=params, timeout=60)
+            except requests.RequestException as e:
+                problem = f"request failed: {e}"
+                resp = None
+            else:
+                if resp.status_code not in (429, 500, 502, 503, 504, 522, 524):
+                    break
+                problem = f"HTTP {resp.status_code}"
+            if attempt == MAX_RETRIES:
+                break
+            wait = RETRY_WAITS[min(attempt, len(RETRY_WAITS) - 1)]
+            print(f"\n[WARN] {window}: {problem}; retry {attempt + 1}/{MAX_RETRIES} in {wait}s")
+            time.sleep(wait)
+
+        if resp is None or resp.status_code in (429, 500, 502, 503, 504, 522, 524):
+            print(f"\n[ERROR] {window}: giving up after {MAX_RETRIES} retries ({problem}); "
+                  f"{len(all_cves)} of {total_results if total_results is not None else '?'} CVEs fetched")
+            INCOMPLETE.append(window)
             break
 
         if resp.status_code == 403:
@@ -207,7 +230,8 @@ def fetch_cves_in_window(api_key: str, start_dt: datetime, end_dt: datetime) -> 
             # NVD returns 404 when no CVEs exist for the given date range
             break
         if resp.status_code != 200:
-            print(f"\n[WARN] HTTP {resp.status_code} — params: {params}")
+            print(f"\n[ERROR] {window}: HTTP {resp.status_code} — params: {params}")
+            INCOMPLETE.append(window)
             break
 
         data = resp.json()
@@ -218,7 +242,11 @@ def fetch_cves_in_window(api_key: str, start_dt: datetime, end_dt: datetime) -> 
         all_cves.extend(chunk)
 
         fetched = params["startIndex"] + len(chunk)
-        if fetched >= total_results or not chunk:
+        if fetched >= total_results:
+            break
+        if not chunk:
+            print(f"\n[ERROR] {window}: NVD sent an empty page at {fetched} of {total_results}")
+            INCOMPLETE.append(window)
             break
 
         params["startIndex"] = fetched
@@ -386,6 +414,12 @@ def main():
     refresh_name_map(conn, "NVD Fetcher")
     conn.close()
     print(f"\n[NVD Fetcher] Done. {total_inserted} CVEs upserted into 'nvd_cves'.")
+    if INCOMPLETE:
+        # Keep what was loaded, but do not report success: the gaps would
+        # otherwise hide CVEs from every scan.
+        print(f"[NVD Fetcher] INCOMPLETE: NVD did not answer for {len(INCOMPLETE)} date window(s): "
+              + ", ".join(INCOMPLETE) + ". Run nvd_fetcher.py again to fill them.")
+        sys.exit(2)
 
 
 if __name__ == "__main__":
