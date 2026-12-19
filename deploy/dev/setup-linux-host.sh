@@ -9,6 +9,8 @@
 # GitHub Actions runner as a systemd service for runner-user, labelled vulnerix-dev.
 # Safe to run again: steps already done are skipped.
 set -euo pipefail
+# No interactive prompts from apt or needrestart (its menu would be hidden and the run would hang).
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 TOKEN="${1:?usage: sudo bash setup-linux-host.sh <runner-registration-token> [runner-user]}"
 RUSER="${2:-${SUDO_USER:-}}"
