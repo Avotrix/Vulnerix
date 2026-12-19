@@ -26,6 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
@@ -279,6 +280,7 @@ def questions(args):
     # 5. NVD API key: required. The installer does not go on until NVD accepts a key.
     key = vx.clean_nvd_key(args.nvd_key or ("" if vx.placeholder(old.get("NVD_API_KEY", "")) else old.get("NVD_API_KEY", "")))
     shown = False
+    nvd_retries = 0
     while True:
         if not key:
             if not shown:
@@ -297,6 +299,14 @@ def questions(args):
             break
         vx.warn(why)
         if args.nvd_key:
+            # Unattended install: NVD is sometimes briefly down (e.g. HTTP 522)
+            # or rate limited. Retry those a few times before giving up.
+            if kind in ("network", "busy", "limit") and nvd_retries < 5:
+                nvd_retries += 1
+                wait = 15 * nvd_retries
+                print(f"  checking again in {wait} s (attempt {nvd_retries + 1} of 6) ...")
+                time.sleep(wait)
+                continue
             vx.fail("The --nvd-key value was not accepted.", why)
         if kind in ("network", "busy", "limit"):
             input("  Press Enter to check again (Ctrl+C to stop) ")
