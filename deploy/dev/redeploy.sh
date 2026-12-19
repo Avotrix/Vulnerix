@@ -47,7 +47,13 @@ case "$ROOT" in /|"$HOME"|"$HOME/"|"") echo "VX_DEV_ROOT must be a folder of its
 
 SECRETS="${VX_SECRETS_DIR:-$HOME/.vulnerix-dev-secrets}"
 mkdir -p "$SECRETS" && chmod 700 "$SECRETS"
-if [ -z "${NVD_API_KEY:-}" ] && [ -f "$SECRETS/nvd-api-key.txt" ]; then NVD_API_KEY="$(tr -d '[:space:]' < "$SECRETS/nvd-api-key.txt")"; fi
+if [ -n "${NVD_API_KEY:-}" ]; then
+  # Keep a copy on the host: runs started by Dependabot get no repository
+  # secrets, so they read the key from this file instead.
+  (umask 077; printf '%s\n' "$NVD_API_KEY" > "$SECRETS/nvd-api-key.txt")
+elif [ -f "$SECRETS/nvd-api-key.txt" ]; then
+  NVD_API_KEY="$(tr -d '[:space:]' < "$SECRETS/nvd-api-key.txt")"
+fi
 if [ -z "${NVD_API_KEY:-}" ]; then echo "::error::No NVD API key: set the NVD_API_KEY secret or put it in $SECRETS/nvd-api-key.txt"; exit 1; fi
 # Dev admin password: the DEV_ADMIN_PASSWORD secret if set, else generated on the first run and kept on
 # this host only, so it stays the same across deployments.
