@@ -270,6 +270,11 @@ def port_free(port):
             return False
     for host in ("0.0.0.0", "127.0.0.1"):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if not IS_WINDOWS:
+                # Like any server: don't let recently closed connections
+                # (TIME_WAIT, e.g. from a check a few seconds ago) count as "in use".
+                # Not on Windows, where SO_REUSEADDR would hide a real listener.
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, port))
             except OSError:
