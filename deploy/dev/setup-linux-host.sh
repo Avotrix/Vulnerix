@@ -22,7 +22,9 @@ case "$TOKEN" in TOKEN|"<"*) echo "Replace TOKEN with the runner registration to
 
 echo "== packages"
 # A VM installed from an ISO can keep a "cdrom" apt source, which breaks apt-get update.
-sed -i 's|^deb cdrom:|# deb cdrom:|; s|^deb file:/cdrom|# deb file:/cdrom|' /etc/apt/sources.list 2>/dev/null || true
+for f in $(grep -rls cdrom /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null); do
+  sed -i.bak -E '/cdrom/s/^[[:space:]]*deb/# deb/' "$f"
+done
 apt-get update -q
 apt-get install -y -q ca-certificates curl git python3 python3-venv python3-pip cron jq tar
 
