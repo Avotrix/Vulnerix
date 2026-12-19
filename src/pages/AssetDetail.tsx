@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -429,6 +429,8 @@ const AssetDetail = () => {
               const fs = q ? scans.filter((x) => `${x.software_name} ${x.status} ${x.mapped_to || ""} ${x.reason || ""}`.toLowerCase().includes(q)) : scans;
               const counts = (st: ScanStatus) => scans.filter((x) => x.status === st).length;
               const last = scans.reduce<string | null>((m, x) => (!m || x.scanned_at > m ? x.scanned_at : m), null);
+              const waiting = counts("not_checked");
+              const review = scans.filter((x) => x.status === "not_mapped" && /needs review/i.test(x.reason || "")).length;
               return (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -447,6 +449,19 @@ const AssetDetail = () => {
                           <Badge variant={statusFilter === st ? "default" : "outline"} className="cursor-pointer">{SCAN_LABEL[st]}: {counts(st)}</Badge>
                         </button>
                       ))}
+                    </div>
+                  )}
+                  {(waiting > 0 || review > 0) && (
+                    <div className="flex gap-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm">
+                      <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-yellow-600" />
+                      <div>
+                        <p className="font-medium">CVE results for this asset are incomplete.</p>
+                        <p className="text-muted-foreground">
+                          {waiting > 0 && <>{waiting} program{waiting === 1 ? " is" : "s are"} still being looked up in the NVD CPE dictionary (usually within 5 to 15 minutes). </>}
+                          {review > 0 && <>{review} program{review === 1 ? " has" : "s have"} an unsure match and {review === 1 ? "isn't" : "aren't"} checked for CVEs until an admin confirms it in Admin Panel, Asset mappings. </>}
+                          Programs that aren't checked aren't counted, so a 0 here doesn't mean they're safe.
+                        </p>
+                      </div>
                     </div>
                   )}
                   {statusFilter && (

@@ -2,7 +2,8 @@
 """
 cpe_worker.py - resolves queued software names to NVD CPE vendor:product (lazy CPE dictionary).
 
-Runs every 5 minutes from cron. For each queued (publisher, name) it queries the NVD CPE API 2.0
+Runs every 5 minutes, started by global_scheduler.sh / global_scheduler.ps1 (so existing installs get it
+without re-running the installer); a lock file keeps a second copy from starting while one is still busy. For each queued (publisher, name) it queries the NVD CPE API 2.0
 (keywordSearch), scores the candidate vendor:product pairs and stores the result in cpe_resolution,
 so the next agent with the same software is resolved locally without any NVD call. Agents waiting
 on a lookup are re-scanned (asset-cve-match) when their items are done.
@@ -67,6 +68,11 @@ def lit(obj):
 
 def words(s):
     s = (s or "").lower()
+    # Windows display names often put build flavours after the version ("ImageMagick 7.1.2-10 Q16-HDRI (64-bit)",
+    # "Mozilla Firefox 128.0 (x64 en-US)"): keep only what comes before the first dotted version number.
+    m = re.search(r"\s+v?\d+(\.\d+)+[a-z0-9._-]*(\s|$)", s)
+    if m and re.search(r"[a-z]", s[:m.start()]):
+        s = s[:m.start()]
     s = re.sub(r"\(r\)|\(tm\)|®|™", " ", s)
     s = re.sub(r"\s+-\s+[a-z]{2,3}-[a-z]{2,4}$", " ", s)
     s = re.sub(r"\([^)]*\)", " ", s)
@@ -225,8 +231,42 @@ def rescan(agent_ids):
             log("re-scan failed", a, e)
 
 
+def nvd_sync_running():
+    try:
+        if os.name == "nt":
+            r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                "@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*daily_nvd_extract.py*' }).Count"],
+                               capture_output=True, text=True, timeout=30)
+            return r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0
+        return subprocess.run(["pgrep", "-f", "daily_nvd_extract.py"], capture_output=True).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def single_instance():
+    """Hold an exclusive lock on logs/.cpe_worker.lock for the life of the process; None if another run holds it."""
+    os.makedirs(os.path.join(PROJECT, "logs"), exist_ok=True)
+    f = open(os.path.join(PROJECT, "logs", ".cpe_worker.lock"), "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
 def main():
-    if subprocess.run(["pgrep", "-f", "daily_nvd_extract.py"], capture_output=True).returncode == 0:
+    lock = single_instance()
+    if lock is None:
+        log("previous run still busy; skipping")
+        return
+    if nvd_sync_running():
         log("daily NVD sync running; skipping this run to share the API rate limit")
         return
     out = psql("select coalesce(json_agg(t), '[]') from (select norm_key, raw_name, raw_publisher, agent_ids, attempts "
