@@ -105,7 +105,10 @@ endstep
 step "Run the installer (no questions)"
 start=$(date +%s)
 # Questions left after the flags: admin password, then "Keep Supabase Studio running?" (no).
-printf '%s\nn\n' "$VX_ADMIN_PASSWORD" | python3 "$APP/install.py" \
+# The Actions runner kills every process left over from the job when it ends
+# ("Cleaning up orphan processes"), which would stop install.py's background
+# first CVE download. Processes without RUNNER_TRACKING_ID are left alone.
+printf '%s\nn\n' "$VX_ADMIN_PASSWORD" | RUNNER_TRACKING_ID="" python3 "$APP/install.py" \
   --site-url "http://$HOST:$WEB_PORT" --api-url "http://$HOST:$API_PORT" \
   --web-port "$WEB_PORT" --api-port "$API_PORT" \
   --admin-email "$ADMIN_EMAIL" --nvd-key "$NVD_API_KEY" --nvd-start-year "$NVD_YEAR" \
