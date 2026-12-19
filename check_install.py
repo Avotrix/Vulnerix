@@ -79,7 +79,10 @@ def main():
     deployed = vx.SUPABASE_DIR / "volumes" / "functions"
     for fn in sorted(d.name for d in (vx.APP_DIR / "supabase" / "functions").iterdir() if (d / "index.ts").exists()):
         present = (deployed / fn / "index.ts").exists()
-        code, _ = vx.http_json(f"http://localhost:{port}/functions/v1/{fn}", data={}, headers={"apikey": anon})
+        # agent-api only answers its own routes (it returns 404 for the bare path),
+        # so probe a real route; any answer other than 404/5xx means it is running.
+        probe = "/api/agent/v1/heartbeat" if fn == "agent-api" else ""
+        code, _ = vx.http_json(f"http://localhost:{port}/functions/v1/{fn}{probe}", data={}, headers={"apikey": anon})
         check(f"function {fn} deployed and answering", present and code not in (0, 404, 502, 503), f"HTTP {code}", f"present={present} HTTP {code}")
 
     r = subprocess.run(["docker", "port", vx.FRONTEND_CONTAINER, "80"], text=True, capture_output=True)
