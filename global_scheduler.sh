@@ -16,6 +16,11 @@ BASE_URL="${BASE_URL%/}"
 PY="$PROJECT_DIR/.venv/bin/python"; [ -x "$PY" ] || PY="python3"
 mkdir -p "$PROJECT_DIR/logs"
 
+# - CPE lookups: programs reported by agents that Vulnerix doesn't know yet are looked up in the NVD
+#   CPE dictionary (cpe_worker.py). Runs in the background so the jobs below aren't delayed; the worker
+#   holds a lock file, so a run that starts while the previous one is still busy exits at once.
+( cd "$PROJECT_DIR" && "$PY" cpe_worker.py >> "$PROJECT_DIR/logs/cpe_worker.log" 2>&1 ) </dev/null &
+
 SRK=$(docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>/dev/null)
 
 # - Telemetry: anonymous usage ping, at most once a day.
