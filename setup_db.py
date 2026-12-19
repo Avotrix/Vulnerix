@@ -95,7 +95,7 @@ def record(conn, name, note=None):
 
 
 def run_file(conn, path):
-    return run_sql(conn, path.read_text(encoding="utf-8"))
+    return run_sql(conn, path.read_text(encoding="utf-8-sig"))
 
 
 def run_sql(conn, sql):

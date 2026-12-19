@@ -1,4 +1,4 @@
-﻿-- One plan per user profile (default Free). Upgrades are granted by support only (no client write access).
+-- One plan per user profile (default Free). Upgrades are granted by support only (no client write access).
 CREATE TABLE IF NOT EXISTS public.user_plans (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   plan text NOT NULL DEFAULT 'free' CHECK (plan IN ('free','basic','advance')),
