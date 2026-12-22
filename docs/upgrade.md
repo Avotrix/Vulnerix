@@ -8,6 +8,8 @@ Back up the database first:
 - Linux: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc > /root/vulnerix_before_upgrade.dump`
 - Windows: `docker exec supabase-db pg_dump -U postgres -d postgres -Fc -f /tmp/before.dump ; docker cp supabase-db:/tmp/before.dump C:\Vulnerix\vulnerix_before_upgrade.dump`
 
+Check Python next. v3.1.0 needs Python 3.10 or newer (earlier versions ran on Python 3.8). Check with `python3 --version` on Linux or `python --version` on Windows. On an older Python the installer stops with a message before it changes anything. Update Python, then run the installer again.
+
 ### From an earlier v2.0.1 or v3.x package
 
 1. Unzip the new package over the existing `Vulnerix` folder (same path). Your `.env`, `.venv`, logs and the Supabase folder are not in the package, so they are kept.
@@ -17,6 +19,7 @@ Back up the database first:
 3. What the installer does on such an upgrade:
    - removes files and edge functions that the new package no longer ships (for example the unused Splunk function);
    - applies only the new database migrations (finished ones are recorded in `vulnerix_schema_migrations` and skipped);
+   - rebuilds the Python environment (`.venv`) if it was made with a Python older than 3.10. If the old `.venv` can't be removed, for example because a Windows scheduled task is using it, the installer stops with "Could not remove the old Python environment (.venv)". Stop the Vulnerix scheduled tasks, delete the `.venv` folder, and run the installer again;
    - redeploys all edge functions and rebuilds the web app;
    - applies the signup rules: email code always required; signup closed while mail is off;
    - asks for the admin password only if the admin account does not exist yet (otherwise the account and its password are kept);
