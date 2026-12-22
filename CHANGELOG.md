@@ -1,14 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- **Telemetry is now documented and clearly named.** The daily usage ping's setting is renamed from `CACHE_ENDPOINT` (base64-encoded) to `TELEMETRY_URL` (plain text), and the README lists exactly what is sent. Turning it off (`TELEMETRY_URL=""`) is now kept when the installer is re-run; before, re-running the installer turned it back on. Existing installs that turned it off with an empty `CACHE_ENDPOINT` stay off.
-- **Python 3.10 or newer is now required** (was 3.8). Current versions of the Python packages Vulnerix uses no longer support 3.8 and 3.9. The installer stops with a clear message on older Python, and on upgrade it rebuilds a `.venv` that was made with an older Python.
-- The web app is now built with Node.js 24 LTS (was Node 18, which is end-of-life). The built web app is the same.
-
 ## v3.1.0 (December 2026)
 
-Vulnerix v3.1 adds the macOS agent and fixes version matching.
+Vulnerix v3.1 adds the macOS agent, fixes CVE matching and asset scanning, and gives the telemetry setting a plain, documented name.
 
 - **Agents in this release:** Windows and macOS. Add Asset offers only these operating systems, and the server refuses enrollment from any other.
 - **macOS agent:** add a Mac from **Assets > Add Asset > Mac**. The agent, its install and uninstall scripts and a script for Jamf or another MDM are in `download/mac/`.
@@ -19,6 +13,16 @@ Vulnerix v3.1 adds the macOS agent and fixes version matching.
 - **Fixed: false matches for versions written with a "v".** `v2.0` is now read as `2.0`. Before, it was read as `0` and matched old CVEs.
 - These fixes apply to both tech stack matching (`cve-engine`) and asset matching (`asset-cve-match`). Run the installer again, or `deploy-functions.sh` / `deploy-functions.ps1`, to deploy them, then refresh matches.
 - The version and CPE matching code is now in `matching.ts` in each of the two edge function folders, with tests in `tests/matching.test.ts`.
+
+- **Fixed: most Chrome and Firefox CVEs were missed.** Ranges written the way Google writes them (`version` equal to `lessThan`) were read as empty and matched nothing. Vendor entries that list only fixed versions, as Mozilla's do, overrode correct NVD matches. Products with more than 1,000 CVEs lost the rest. All three are fixed for tech stacks and assets. After upgrading, the next scan may show many new Chrome and Firefox matches and alerts.
+- **Fixed: asset programs stayed "Not checked".** The CPE lookup job (`cpe_worker.py`) was never started. The scheduler now starts it every 5 minutes. It makes at most about 40 NVD CPE API calls per 30 seconds, and none while the daily NVD sync is running.
+- **Better asset matching for build names.** Words after the version, such as `Q16-HDRI` or `x64 en-US`, are now ignored, so names like `ImageMagick 7.1.2-10 Q16-HDRI (64-bit)` match. Cached "needs review" and "not found" lookups are retried now instead of in 30 days. Manual mappings are kept.
+- **0 CVEs no longer looks safe while lookups are pending.** The asset page warns when programs are still queued or need an admin to confirm the match.
+- **NVD downloads no longer lose data silently.** `nvd_fetcher.py` retries timeouts, dropped connections and 429/5xx errors. If a download still can't finish, it records the missing window and exits with code 2 and an `INCOMPLETE` message.
+- **Fixed: asset pages showed a 404 after a refresh.** The browser tab now shows the Vulnerix icon, and the "Page not found" page links back to the dashboard.
+- **Telemetry is now documented and clearly named.** The daily usage ping's setting is renamed from `CACHE_ENDPOINT` (base64-encoded) to `TELEMETRY_URL` (plain text), and the README lists exactly what is sent. Turning it off (`TELEMETRY_URL=""`) is now kept when the installer is re-run; before, re-running the installer turned it back on. Existing installs that turned it off with an empty `CACHE_ENDPOINT` stay off.
+- **Python 3.10 or newer is now required** (was 3.8). Current versions of the Python packages Vulnerix uses no longer support 3.8 and 3.9. The installer stops with a clear message on older Python, and on upgrade it rebuilds a `.venv` that was made with an older Python.
+- The web app is now built with Node.js 24 LTS (was Node 18, which is end-of-life). The built web app is the same.
 
 ## v3.0.0 (December 2026)
 

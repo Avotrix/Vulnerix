@@ -465,7 +465,7 @@ def telemetry_url(old_app):
     """Keep the user's telemetry choice across re-installs; an empty value means off."""
     if "TELEMETRY_URL" in old_app:
         return old_app["TELEMETRY_URL"]
-    if "CACHE_ENDPOINT" in old_app:  # setting name before v3.1.1
+    if "CACHE_ENDPOINT" in old_app:  # setting name before v3.1.0
         return TELEMETRY_DEFAULT if old_app["CACHE_ENDPOINT"] else ""
     return TELEMETRY_DEFAULT
 

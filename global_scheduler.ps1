@@ -54,7 +54,7 @@ if (($CsNow - $CsLast) -ge 86400) {
     if ((Test-Path $EnvFile) -and (Select-String -Path $EnvFile -Pattern "^TELEMETRY_URL=" -Quiet)) {
         $CsEp = Get-EnvValue $EnvFile "TELEMETRY_URL"
     } else {
-        # .env from before v3.1.1 (installer not re-run yet): old setting name, base64-encoded.
+        # .env from before v3.1.0 (installer not re-run yet): old setting name, base64-encoded.
         $CsEnc = Get-EnvValue $EnvFile "CACHE_ENDPOINT"
         if ($CsEnc) { try { $CsEp = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($CsEnc)) } catch { $CsEp = "" } }
     }

@@ -35,7 +35,7 @@ if [ $(( CS_NOW - ${CS_LAST:-0} )) -ge 86400 ]; then
   if grep -qE "^TELEMETRY_URL=" "$PROJECT_DIR/.env" 2>/dev/null; then
     CS_EP=$(env_get TELEMETRY_URL)
   else
-    # .env from before v3.1.1 (installer not re-run yet): old setting name, base64-encoded.
+    # .env from before v3.1.0 (installer not re-run yet): old setting name, base64-encoded.
     CS_EP=$(env_get CACHE_ENDPOINT | base64 -d 2>/dev/null)
   fi
   case "$CS_EP" in off|OFF|false|0|no) CS_EP="" ;; esac
