@@ -35,7 +35,7 @@ Ports used: **8080** (web app), **8000** and **8443** (API), **5433** (database,
 
 ```bash
 sudo mkdir -p /opt/vulnerix && cd /opt/vulnerix
-sudo unzip /path/to/Vulnerix-v3.1.0.zip       # creates /opt/vulnerix/Vulnerix
+sudo unzip /path/to/Vulnerix-v3.2.0.zip       # creates /opt/vulnerix/Vulnerix
 cd Vulnerix
 sudo bash install.sh
 ```
@@ -46,7 +46,7 @@ Start Docker Desktop first and wait until it shows "Engine running". Then in Pow
 
 ```powershell
 mkdir C:\Vulnerix ; cd C:\Vulnerix
-Expand-Archive C:\path\to\Vulnerix-v3.1.0.zip -DestinationPath C:\Vulnerix   # creates C:\Vulnerix\Vulnerix
+Expand-Archive C:\path\to\Vulnerix-v3.2.0.zip -DestinationPath C:\Vulnerix   # creates C:\Vulnerix\Vulnerix
 cd C:\Vulnerix\Vulnerix
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```

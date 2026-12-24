@@ -1,4 +1,4 @@
-# Vulnerix v3.1.0 installer - Windows (PowerShell). Run from the Vulnerix folder:
+# Vulnerix v3.2.0 installer - Windows (PowerShell). Run from the Vulnerix folder:
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Needs: Docker Desktop (running), Git, Python 3.10+. All logic is in install.py.
 Set-Location $PSScriptRoot
