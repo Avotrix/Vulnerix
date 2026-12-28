@@ -24,9 +24,9 @@
 
 ---
 
-Vulnerix is an open-source vulnerability intelligence and reporting platform for **MSMEs and the MSSPs that serve them**. Tell it what you run, or let its agent find out, and it matches that against **NVD CVEs** and **CERT-In advisories**, then tells you on a dashboard and by email which of your products and versions are affected and what to do about it.
+Vulnerix is an open-source vulnerability intelligence and reporting platform for **MSMEs and the MSSPs that serve them**. Tell it what you run, or let its agent find out (agents supports Windows, Mac and Linux) , and it matches that against **NVD CVEs** and **CERT-In advisories**, then tells you on a dashboard and by email which of your products and versions are affected and what to do about it.
 
-Open source gave us the foundation. This is our way of giving back, built in India for small and growing businesses everywhere.
+Open source gave us the foundation. This is our way of giving back, built in India 🇮🇳 for small and growing businesses everywhere.
 
 ## Demo
 
