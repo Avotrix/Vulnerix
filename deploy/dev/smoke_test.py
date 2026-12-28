@@ -76,18 +76,20 @@ def linux_agent(api, uh):
             binary = data
     if platform.machine() not in ("x86_64", "AMD64") or not binary:
         return
-    # VX_ROOT keeps every agent file inside a temporary folder; nothing is installed on this machine.
-    with tempfile.TemporaryDirectory() as root:
-        conf = Path(root, "etc/vulnerix/agent")
-        conf.mkdir(parents=True)
-        Path(root, "var/log/vulnerix").mkdir(parents=True)
-        (conf / "config.json").write_text(json.dumps({"serverUrl": base, "enrollToken": token, "allowInsecureHttp": True}))
-        exe = Path(root, "VulnerixAgent")
+    # The agent only runs as root, which this user is not: run it in a throwaway container (the web app's
+    # image, already on this host). Nothing is installed on the host itself.
+    script = ("mkdir -p /tmp/vx/etc/vulnerix/agent /tmp/vx/var/log/vulnerix && cat > /tmp/vx/etc/vulnerix/agent/config.json && "
+              "VX_ROOT=/tmp/vx /VulnerixAgent -once; echo exit code $?; tail -n 4 /tmp/vx/var/log/vulnerix/agent.log")
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp, "VulnerixAgent")
         exe.write_bytes(binary)
         exe.chmod(0o755)
         try:
-            r = subprocess.run([str(exe), "-once"], env={**os.environ, "VX_ROOT": root}, capture_output=True, text=True, timeout=180)
-            note = f"exit code {r.returncode}"
+            r = subprocess.run(["docker", "run", "--rm", "-i", "--network", "host", "-v", f"{exe}:/VulnerixAgent:ro",
+                                "--entrypoint", "sh", "vulnerix-frontend", "-c", script],
+                               input=json.dumps({"serverUrl": base, "enrollToken": token, "allowInsecureHttp": True}),
+                               capture_output=True, text=True, timeout=180)
+            note = re.sub(r"vx_(enr|agt)_[\w-]+", r"vx_\1_***", " | ".join((r.stdout + r.stderr).split("\n")))[-600:]
         except subprocess.TimeoutExpired:
             note = "timed out"
     code, body = http(f"{api}/rest/v1/agents?select=os_name,agent_version,last_inventory_at", headers=uh)
