@@ -13,13 +13,14 @@ re-running is safe and skips what is already done):
    5. starts Supabase and waits until it is healthy
    6. writes Vulnerix .env and installs the Python packages (.venv)
    7. creates the database tables (setup_db.py) and the admin account
-   8. deploys the edge functions
+   8. deploys the edge functions and publishes the Linux agent on this server
    9. builds and starts the web app
   10. schedules the jobs (cron on Linux, Task Scheduler on Windows)
   11. mail (only if you chose to set it up now)
   12. starts the first CVE download in the background and runs check_install.py
 """
 import argparse
+import hashlib
 import re
 import datetime
 import os
@@ -569,6 +570,49 @@ def functions():
     vx.ok("deployed: " + ", ".join(names))
 
 
+LINUX_AGENT_VERSION = "1.0.0"
+LINUX_AGENT_FILES = {"amd64": "VulnerixAgent-amd64", "arm64": "VulnerixAgent-arm64"}
+
+
+def publish_linux_agent():
+    """Put the Linux agent from download/linux into this server's storage, so the install command shown in
+    Add Asset > Linux works. A release that this server already has is never touched. Problems are only
+    warned about: everything else in Vulnerix works without the agent files."""
+    v = LINUX_AGENT_VERSION
+    folder = vx.APP_DIR / "download" / "linux"
+    try:
+        if vx.psql(f"select count(*) from public.agent_releases where platform = 'linux' and version = '{v}';").strip() != "0":
+            vx.ok(f"Linux agent {v} is already published on this server")
+            return
+        listed = vx.read_sha256sums(vx.APP_DIR / "download" / "SHA256SUMS")
+        files = {}
+        for name in ["install-linux.sh", *LINUX_AGENT_FILES.values()]:
+            data = (folder / name).read_bytes()
+            sha = hashlib.sha256(data).hexdigest()
+            if listed.get(f"linux/{name}") != sha:
+                raise RuntimeError(f"download/linux/{name} does not match download/SHA256SUMS")
+            files[name] = (data, sha)
+        vx.wait_healthy(["supabase-storage"], 120)
+        for name, (data, _) in files.items():
+            code, body = vx.storage_upload("agent-installers", f"releases/linux/{v}/{name}", data)
+            if code != 200:
+                raise RuntimeError(f"upload of {name} failed (HTTP {code}): {body[:200]}")
+        # An empty signature means "checksum only": install-linux.sh then checks the SHA-256.
+        def row(arch):
+            data, sha = files[LINUX_AGENT_FILES[arch]]
+            return f"'releases/linux/{v}/{LINUX_AGENT_FILES[arch]}', '{sha}', '', {len(data)}"
+        vx.psql("BEGIN;\n"
+                "INSERT INTO public.agent_releases (platform, version, storage_path, sha256, signature, size_bytes, notes) "
+                f"VALUES ('linux', '{v}', {row('amd64')}, 'First Linux agent.') ON CONFLICT (platform, version) DO NOTHING;\n"
+                "INSERT INTO public.agent_release_files (platform, version, arch, storage_path, sha256, signature, size_bytes) VALUES "
+                + ", ".join(f"('linux', '{v}', '{a}', {row(a)})" for a in LINUX_AGENT_FILES)
+                + " ON CONFLICT (platform, version, arch) DO NOTHING;\nCOMMIT;")
+        vx.ok(f"Linux agent {v} published (Assets > Add Asset > Linux)")
+    except (OSError, RuntimeError) as e:
+        vx.warn(f"the Linux agent could not be published: {e}")
+        vx.info("Add Asset > Linux will not work until it is. Run the installer again to retry.")
+
+
 def frontend(s):
     vx.step(9, TOTAL, "Web app (build takes 2-5 minutes)")
     sb = vx.read_env(vx.SB_ENV)
@@ -677,6 +721,7 @@ def main():
     app_env_and_python(s)
     database(s)
     functions()
+    publish_linux_agent()
     frontend(s)
     schedule()
     mail(s)
