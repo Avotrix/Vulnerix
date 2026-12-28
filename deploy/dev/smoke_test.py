@@ -97,6 +97,28 @@ def linux_agent(api, uh):
     rec(bool(rows), "Linux agent enrolls and appears under Assets", f"{note}, HTTP {code}, {rows[0] if rows else body[:200]}")
 
 
+def mac_agent(api, uh):
+    """Add Asset > Mac builds its zip in the browser from these files, read as the signed-in user."""
+    code, body = http(f"{api}/rest/v1/rpc/agent_latest_release", {"p_platform": "macos"}, headers=uh)
+    rel = (json.loads(body) if code == 200 else None) or {}
+    rec(bool(rel), "Mac agent is published", f"HTTP {code}, version {rel.get('version', '?')}")
+    if not rel:
+        return
+    folder, binary = rel["storage_path"].rsplit("/", 1)
+    bad = []
+    for name in (binary, "install.sh", "jamf-install.sh", "uninstall.sh", "README.txt"):
+        req = urllib.request.Request(f"{api}/storage/v1/object/authenticated/agent-installers/{folder}/{name}", headers=uh)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = r.read()
+        except Exception as e:
+            bad.append(f"{name}: {e}")
+            continue
+        if not data or (name == binary and hashlib.sha256(data).hexdigest() != rel["sha256"]):
+            bad.append(f"{name}: wrong content")
+    rec(not bad, "Mac install files download with the right checksum", "; ".join(bad) or "5 files")
+
+
 def main():
     sb = read_env(sys.argv[1])
     anon = sb.get("ANON_KEY", "")
@@ -160,7 +182,11 @@ def main():
         rec(code == 200, "edge function install-info answers a logged-in user", f"HTTP {code}, version {ver or '?'}")
         code, _ = http(f"{api}/rest/v1/nvd_cves?select=cve_id&limit=1", headers=uh)
         rec(code == 200, "CVE table readable by a logged-in user", f"HTTP {code}")
+        code, body = http(f"{api}/rest/v1/rpc/profile_plan_usage", {}, headers=uh)
+        limit = json.loads(body).get("asset_limit") if code == 200 else None
+        rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
         linux_agent(api, uh)
+        mac_agent(api, uh)
 
     fails = results.count(False)
     print(f"\n  {results.count(True)} passed, {fails} failed")

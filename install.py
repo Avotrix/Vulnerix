@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vulnerix v3.2.0 installer (Linux and Windows).
+"""Vulnerix v3.2.1 installer (Linux and Windows).
 
   Linux:   sudo bash install.sh          (or: sudo python3 install.py)
   Windows: .\\install.ps1                 (PowerShell, or: python install.py)
@@ -13,7 +13,7 @@ re-running is safe and skips what is already done):
    5. starts Supabase and waits until it is healthy
    6. writes Vulnerix .env and installs the Python packages (.venv)
    7. creates the database tables (setup_db.py) and the admin account
-   8. deploys the edge functions and publishes the Linux agent on this server
+   8. deploys the edge functions and publishes the Linux and Mac agents on this server
    9. builds and starts the web app
   10. schedules the jobs (cron on Linux, Task Scheduler on Windows)
   11. mail (only if you chose to set it up now)
@@ -384,7 +384,7 @@ def supabase_env(s):
            "KONG_HTTP_PORT": s["api_port"], "KONG_HTTPS_PORT": s["api_https_port"], "ADDITIONAL_REDIRECT_URLS": s["site_url"],
            "VULNERIX_DB_HOST_PORT": s["db_port"],
            "VULNERIX_INSTALL_ID": env.get("VULNERIX_INSTALL_ID") or vx.new_install_id(),
-           "VULNERIX_VERSION": "3.2.0",
+           "VULNERIX_VERSION": "3.2.1",
            "VULNERIX_INSTALL_DATE": env.get("VULNERIX_INSTALL_DATE") or datetime.date.today().isoformat()}
     if fresh:
         upd["FUNCTIONS_VERIFY_JWT"] = "false"
@@ -495,7 +495,7 @@ def app_env_and_python(s):
         "SCHEDULER_API_URL": f"http://localhost:{s['api_port']}", "ADMIN_EMAIL": s["admin_email"],
         # Same identifier as the one just written to the Supabase .env (install-info reads it from there).
         "VULNERIX_INSTALL_ID": sb.get("VULNERIX_INSTALL_ID", ""),
-        "VULNERIX_VERSION": "3.2.0",
+        "VULNERIX_VERSION": "3.2.1",
         "VULNERIX_INSTALL_DATE": sb.get("VULNERIX_INSTALL_DATE", ""),
         "TELEMETRY_URL": telemetry_url(old_app),
     }, quote=True)
@@ -570,47 +570,58 @@ def functions():
     vx.ok("deployed: " + ", ".join(names))
 
 
-LINUX_AGENT_VERSION = "1.0.0"
-LINUX_AGENT_FILES = {"amd64": "VulnerixAgent-amd64", "arm64": "VulnerixAgent-arm64"}
+# Agents this installer puts on the server, so Add Asset works for them: folder in download/, version,
+# binary per CPU type (macOS has one universal binary) and the scripts stored next to it.
+BUNDLED_AGENTS = {
+    "linux": {"label": "Linux", "folder": "linux", "version": "1.0.0", "notes": "First Linux agent.",
+              "binaries": {"amd64": "VulnerixAgent-amd64", "arm64": "VulnerixAgent-arm64"}, "scripts": ["install-linux.sh"]},
+    "macos": {"label": "Mac", "folder": "mac", "version": "1.0.1", "notes": "macOS agent (Apple Silicon and Intel).",
+              "binaries": {"": "VulnerixAgent"}, "scripts": ["install.sh", "jamf-install.sh", "uninstall.sh", "README.txt"]},
+}
 
 
-def publish_linux_agent():
-    """Put the Linux agent from download/linux into this server's storage, so the install command shown in
-    Add Asset > Linux works. A release that this server already has is never touched. Problems are only
-    warned about: everything else in Vulnerix works without the agent files."""
-    v = LINUX_AGENT_VERSION
-    folder = vx.APP_DIR / "download" / "linux"
+def publish_agent(platform):
+    """Put a bundled agent from download/ into this server's storage and release list. A server that already has
+    this version, or that has signed releases for the platform, is never touched. Problems are only warned
+    about: everything else in Vulnerix works without the agent files."""
+    a = BUNDLED_AGENTS[platform]
+    v, label = a["version"], a["label"]
     try:
-        if vx.psql(f"select count(*) from public.agent_releases where platform = 'linux' and version = '{v}';").strip() != "0":
-            vx.ok(f"Linux agent {v} is already published on this server")
+        if vx.psql(f"select count(*) from public.agent_releases where platform = '{platform}' "
+                   f"and (version = '{v}' or signature <> '');").strip() != "0":
+            vx.ok(f"{label} agent is already published on this server")
             return
         listed = vx.read_sha256sums(vx.APP_DIR / "download" / "SHA256SUMS")
         files = {}
-        for name in ["install-linux.sh", *LINUX_AGENT_FILES.values()]:
-            data = (folder / name).read_bytes()
+        for name in [*a["scripts"], *a["binaries"].values()]:
+            data = (vx.APP_DIR / "download" / a["folder"] / name).read_bytes()
             sha = hashlib.sha256(data).hexdigest()
-            if listed.get(f"linux/{name}") != sha:
-                raise RuntimeError(f"download/linux/{name} does not match download/SHA256SUMS")
+            if listed.get(f"{a['folder']}/{name}") != sha:
+                raise RuntimeError(f"download/{a['folder']}/{name} does not match download/SHA256SUMS")
             files[name] = (data, sha)
         vx.wait_healthy(["supabase-storage"], 120)
         for name, (data, _) in files.items():
-            code, body = vx.storage_upload("agent-installers", f"releases/linux/{v}/{name}", data)
+            code, body = vx.storage_upload("agent-installers", f"releases/{platform}/{v}/{name}", data)
             if code != 200:
                 raise RuntimeError(f"upload of {name} failed (HTTP {code}): {body[:200]}")
-        # An empty signature means "checksum only": install-linux.sh then checks the SHA-256.
-        def row(arch):
-            data, sha = files[LINUX_AGENT_FILES[arch]]
-            return f"'releases/linux/{v}/{LINUX_AGENT_FILES[arch]}', '{sha}', '', {len(data)}"
-        vx.psql("BEGIN;\n"
-                "INSERT INTO public.agent_releases (platform, version, storage_path, sha256, signature, size_bytes, notes) "
-                f"VALUES ('linux', '{v}', {row('amd64')}, 'First Linux agent.') ON CONFLICT (platform, version) DO NOTHING;\n"
-                "INSERT INTO public.agent_release_files (platform, version, arch, storage_path, sha256, signature, size_bytes) VALUES "
-                + ", ".join(f"('linux', '{v}', '{a}', {row(a)})" for a in LINUX_AGENT_FILES)
-                + " ON CONFLICT (platform, version, arch) DO NOTHING;\nCOMMIT;")
-        vx.ok(f"Linux agent {v} published (Assets > Add Asset > Linux)")
+
+        # An empty signature means "checksum only": the install scripts then check the SHA-256.
+        def row(name):
+            data, sha = files[name]
+            return f"'releases/{platform}/{v}/{name}', '{sha}', '', {len(data)}"
+        sql = ("BEGIN;\n"
+               "INSERT INTO public.agent_releases (platform, version, storage_path, sha256, signature, size_bytes, notes) "
+               f"VALUES ('{platform}', '{v}', {row(next(iter(a['binaries'].values())))}, '{a['notes']}') "
+               "ON CONFLICT (platform, version) DO NOTHING;\n")
+        per_cpu = [f"('{platform}', '{v}', '{arch}', {row(name)})" for arch, name in a["binaries"].items() if arch]
+        if per_cpu:
+            sql += ("INSERT INTO public.agent_release_files (platform, version, arch, storage_path, sha256, signature, size_bytes) VALUES "
+                    + ", ".join(per_cpu) + " ON CONFLICT (platform, version, arch) DO NOTHING;\n")
+        vx.psql(sql + "COMMIT;")
+        vx.ok(f"{label} agent {v} published (Assets > Add Asset > {label})")
     except (OSError, RuntimeError) as e:
-        vx.warn(f"the Linux agent could not be published: {e}")
-        vx.info("Add Asset > Linux will not work until it is. Run the installer again to retry.")
+        vx.warn(f"the {label} agent could not be published: {e}")
+        vx.info(f"Add Asset > {label} will not work until it is. Run the installer again to retry.")
 
 
 def frontend(s):
@@ -703,14 +714,14 @@ def first_data_and_check(s):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Install Vulnerix v3.2.0")
+    ap = argparse.ArgumentParser(description="Install Vulnerix v3.2.1")
     ap.add_argument("--site-url"); ap.add_argument("--api-url"); ap.add_argument("--admin-email")
     ap.add_argument("--nvd-key"); ap.add_argument("--nvd-start-year")
     ap.add_argument("--web-port"); ap.add_argument("--api-port")
     ap.add_argument("--mail", action="store_true", help="set up mail during install")
     ap.add_argument("--no-mail", action="store_true", help="do not ask about mail")
     args = ap.parse_args()
-    print("\nVulnerix v3.2.0 installer")
+    print("\nVulnerix v3.2.1 installer")
     print(f"  App folder:      {vx.APP_DIR}")
     print(f"  Supabase folder: {vx.SUPABASE_DIR}")
     check_prereqs()
@@ -721,7 +732,8 @@ def main():
     app_env_and_python(s)
     database(s)
     functions()
-    publish_linux_agent()
+    for platform in BUNDLED_AGENTS:
+        publish_agent(platform)
     frontend(s)
     schedule()
     mail(s)

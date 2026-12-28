@@ -13,7 +13,8 @@ The agent is built to run unnoticed on everyday machines. In our tests on a Wind
 1. Install Vulnerix (see [Install](install.md)) and sign in.
 2. Open **Assets > Add Asset**, choose the client and the operating system.
 3. **Linux:** run the command shown in Add Asset on the machine. It downloads the agent from your Vulnerix server, checks it and starts it as a service.
-   **Windows and macOS:** copy the matching installer from `download/` to the machine and run the install command shown in Add Asset (it includes this server's address and the enrollment token).
+   **macOS:** download the zip from Add Asset, unzip it on the Mac and run `sudo bash install.sh` in it.
+   **Windows:** copy the matching installer from `download/` to the machine and run the install command shown in Add Asset (it includes this server's address and the enrollment token).
 4. The machine appears under **Assets** within a few minutes.
 
 Machines are grouped by client. The **Assets** page lists every machine with its software count, vulnerabilities, agent version and last check-in.
