@@ -13,7 +13,7 @@ re-running is safe and skips what is already done):
    5. starts Supabase and waits until it is healthy
    6. writes Vulnerix .env and installs the Python packages (.venv)
    7. creates the database tables (setup_db.py) and the admin account
-   8. deploys the edge functions and publishes the Linux and Mac agents on this server
+   8. deploys the edge functions and publishes the agents on this server
    9. builds and starts the web app
   10. schedules the jobs (cron on Linux, Task Scheduler on Windows)
   11. mail (only if you chose to set it up now)
@@ -624,6 +624,30 @@ def publish_agent(platform):
         vx.info(f"Add Asset > {label} will not work until it is. Run the installer again to retry.")
 
 
+WINDOWS_MSI = "VulnerixAgent-1.0.3.msi"
+
+
+def publish_windows_msi():
+    """Put the Windows MSI into this server's storage, where Add Asset > Windows reads it. An MSI that is already
+    there is never replaced. No release row is added: agents only update themselves to signed releases."""
+    try:
+        if vx.psql("select count(*) from storage.objects where bucket_id = 'agent-installers' and name = 'VulnerixAgent.msi';").strip() != "0":
+            vx.ok("Windows agent is already published on this server")
+            return
+        data = (vx.APP_DIR / "download" / "windows" / WINDOWS_MSI).read_bytes()
+        listed = vx.read_sha256sums(vx.APP_DIR / "download" / "SHA256SUMS")
+        if listed.get(f"windows/{WINDOWS_MSI}") != hashlib.sha256(data).hexdigest():
+            raise RuntimeError(f"download/windows/{WINDOWS_MSI} does not match download/SHA256SUMS")
+        vx.wait_healthy(["supabase-storage"], 120)
+        code, body = vx.storage_upload("agent-installers", "VulnerixAgent.msi", data)
+        if code != 200:
+            raise RuntimeError(f"upload failed (HTTP {code}): {body[:200]}")
+        vx.ok("Windows agent published (Assets > Add Asset > Windows)")
+    except (OSError, RuntimeError) as e:
+        vx.warn(f"the Windows agent could not be published: {e}")
+        vx.info("Use the MSI in download/windows, or run the installer again to retry.")
+
+
 def frontend(s):
     vx.step(9, TOTAL, "Web app (build takes 2-5 minutes)")
     sb = vx.read_env(vx.SB_ENV)
@@ -734,6 +758,7 @@ def main():
     functions()
     for platform in BUNDLED_AGENTS:
         publish_agent(platform)
+    publish_windows_msi()
     frontend(s)
     schedule()
     mail(s)

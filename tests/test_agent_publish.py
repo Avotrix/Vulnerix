@@ -47,6 +47,18 @@ class PublishAgent(unittest.TestCase):
         self.assertNotIn("agent_release_files", psql.call_args_list[-1].args[0])
         warn.assert_not_called()
 
+    def publish_msi(self, existing):
+        with mock.patch.object(vx, "psql", return_value=existing), mock.patch.object(vx, "wait_healthy"), \
+             mock.patch.object(vx, "storage_upload", return_value=(200, "")) as up, \
+             mock.patch.object(vx, "ok"), mock.patch.object(vx, "info"), mock.patch.object(vx, "warn") as warn:
+            install.publish_windows_msi()
+        warn.assert_not_called()
+        return up
+
+    def test_windows_msi_is_uploaded_once_and_never_replaced(self):
+        self.assertEqual(self.publish_msi("0").call_args.args[1], "VulnerixAgent.msi")
+        self.publish_msi("1").assert_not_called()
+
     def test_version_matches_the_bundled_agent(self):
         for a in install.BUNDLED_AGENTS.values():
             for name in a["binaries"].values():

@@ -119,6 +119,24 @@ def mac_agent(api, uh):
     rec(not bad, "Mac install files download with the right checksum", "; ".join(bad) or "5 files")
 
 
+def windows_agent(api, uh):
+    """Add Asset > Windows asks for a signed link to the MSI, then downloads it."""
+    code, body = http(f"{api}/storage/v1/object/sign/agent-installers/VulnerixAgent.msi", {"expiresIn": 60}, headers=uh)
+    link = json.loads(body).get("signedURL", "") if code == 200 else ""
+    want = ""
+    for line in (Path(__file__).resolve().parents[2] / "download" / "SHA256SUMS").read_text().splitlines():
+        if line.endswith(".msi"):
+            want = line.split()[0]
+    got = ""
+    if link:
+        try:
+            with urllib.request.urlopen(f"{api}/storage/v1{link}", timeout=120) as r:
+                got = hashlib.sha256(r.read()).hexdigest()
+        except Exception as e:
+            got = str(e)
+    rec(bool(want) and got == want, "Windows MSI downloads with the right checksum", f"HTTP {code}")
+
+
 def main():
     sb = read_env(sys.argv[1])
     anon = sb.get("ANON_KEY", "")
@@ -187,6 +205,7 @@ def main():
         rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
         linux_agent(api, uh)
         mac_agent(api, uh)
+        windows_agent(api, uh)
 
     fails = results.count(False)
     print(f"\n  {results.count(True)} passed, {fails} failed")
