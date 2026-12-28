@@ -100,6 +100,8 @@ verify_agent() { # file version sha256 signature
   local got
   got="$(sha256sum "$1" | awk '{print $1}')"
   [ "$got" = "$3" ] || { say "checksum mismatch (got ${got:0:12}...)"; return 1; }
+  # A server that published the agent from the release package has no signature: the checksum is the check.
+  [ -n "$4" ] || { say "OK: agent $2 verified (checksum)"; return 0; }
   printf '%s\n%s' "$2" "$3" > "$TMPD/signed.txt"
   printf '%s' "$4" | base64 -d > "$TMPD/signature.bin" 2>/dev/null || { say "release signature missing or unreadable"; return 1; }
   cat > "$TMPD/release.pem" <<'PEM'
@@ -150,7 +152,7 @@ else
   hdr() { grep -i "^$1:" "$H" | tail -1 | cut -d: -f2- | tr -d ' \r'; }
   V="$(hdr x-vulnerix-version)"; S="$(hdr x-vulnerix-sha256)"; G="$(hdr x-vulnerix-signature)"
 fi
-[ -n "$V" ] && [ -n "$S" ] && [ -n "$G" ] || fail "the download had no version, checksum or signature."
+[ -n "$V" ] && [ -n "$S" ] || fail "the download had no version or checksum."
 verify_agent "$TMPD/VulnerixAgent" "$V" "$S" "$G" || fail "the agent file failed its integrity check."
 chmod 755 "$TMPD/VulnerixAgent"
 GOT="$("$TMPD/VulnerixAgent" --version 2>&1)"

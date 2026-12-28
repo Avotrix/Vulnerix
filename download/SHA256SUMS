@@ -1,4 +1,4 @@
-fd00fca3d1faf3ea3805a884163656a4ef8a83e24a1c2f632a59b689d8c62570  ./linux/install-linux.sh
+29e0a2084fee95684c84d9450ec8fd9c1cce48989e377c9171da7561fd20d547  ./linux/install-linux.sh
 ebfcf7dc560b490fa24f7b0540cb824328f179eb3e367cf3d4f6612e4854ba58  ./linux/VulnerixAgent-amd64
 ea4d1a56091958474f74e33607394f36a5ef92e96719e0d3f793f7b1b37a2a0c  ./linux/VulnerixAgent-arm64
 8749ac3f49e0d35ac71e3ee25e23a3b5862ef83bf4d9e4bc3cce349147ddf0f6  ./mac/install.sh

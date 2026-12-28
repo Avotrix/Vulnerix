@@ -374,6 +374,33 @@ def http_json(url, data=None, headers=None, timeout=30):
         return 0, str(e)
 
 
+def storage_upload(bucket, path, data, timeout=300):
+    """Upload bytes to this server's Supabase storage (replaces an existing object). Returns (HTTP code, body)."""
+    sb = read_env(SB_ENV)
+    key = sb["SERVICE_ROLE_KEY"]
+    req = urllib.request.Request(
+        f"http://localhost:{sb.get('KONG_HTTP_PORT', '8000')}/storage/v1/object/{bucket}/{path}", data=data, method="POST",
+        headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/octet-stream", "x-upsert": "true"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+    except Exception as e:
+        return 0, str(e)
+
+
+def read_sha256sums(path):
+    """{relative file name: sha256} from a sha256sum list ("<hash>  ./linux/file")."""
+    out = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            name = parts[1].strip().lstrip("*")
+            out[name[2:] if name.startswith("./") else name] = parts[0].lower()
+    return out
+
+
 NVD_KEY_RE = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
 NVD_KEY_EXAMPLE = "12345678-ABCD-1234-ABCD-1234567890AB"
 
