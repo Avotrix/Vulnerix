@@ -19,8 +19,8 @@ export interface Plan {
 export const PLANS: Plan[] = [
   {
     id: "free", name: "Free", price: "$0", priceNote: "forever", tagline: "Get started with essential visibility",
-    assetLimit: 10, report: "Monthly vulnerability report", support: "Community / documentation only",
-    features: ["Up to 10 assets", "Asset inventory (software, hardware, network)", "NVD and CERT-In vulnerability matching", "Monthly vulnerability report"],
+    assetLimit: 25, report: "Monthly vulnerability report", support: "Community / documentation only",
+    features: ["Up to 25 assets", "Asset inventory (software, hardware, network)", "NVD and CERT-In vulnerability matching", "Monthly vulnerability report"],
   },
   {
     id: "basic", name: "Basic", price: "$1", priceNote: "per agent per month", tagline: "For growing teams",
