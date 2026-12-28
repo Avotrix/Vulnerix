@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 | | |
 |---|---|
 | **Tech stack matching** | Add products and versions by hand; matches refresh on your schedule |
-| **Assets and agents** | Lightweight agents for Windows and macOS report installed software, hardware and network details; the Windows agent uses about 17 MB of memory and ~0.01% CPU ([guide](docs/assets.md)) |
+| **Assets and agents** | Lightweight agents for Windows, macOS and Linux report installed software, hardware and network details; the Windows agent uses about 17 MB of memory and ~0.01% CPU ([guide](docs/assets.md)) |
 | **Clients** | Group assets per customer, made for MSSPs |
 | **NVD + CERT-In feeds** | Daily download of new and changed CVEs and CERT-In advisories |
 | **Dashboard and advisories** | See affected products, severities and advisories in one place |
@@ -55,13 +55,13 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 
 ## Quick start
 
-You need Docker, Git, Python 3.10+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.1.0.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
+You need Docker, Git, Python 3.10+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.2.0.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
 
 **Linux (Ubuntu 22.04+ / Debian 12+)**
 
 ```bash
 sudo mkdir -p /opt/vulnerix && cd /opt/vulnerix
-sudo unzip /path/to/Vulnerix-v3.1.0.zip
+sudo unzip /path/to/Vulnerix-v3.2.0.zip
 cd Vulnerix && sudo bash install.sh
 ```
 
@@ -69,7 +69,7 @@ cd Vulnerix && sudo bash install.sh
 
 ```powershell
 mkdir C:\Vulnerix ; cd C:\Vulnerix
-Expand-Archive C:\path\to\Vulnerix-v3.1.0.zip -DestinationPath C:\Vulnerix
+Expand-Archive C:\path\to\Vulnerix-v3.2.0.zip -DestinationPath C:\Vulnerix
 cd C:\Vulnerix\Vulnerix ; powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -91,13 +91,13 @@ Full details, every installer question, mail setup and file locations: **[Instal
 | Guide | What is in it |
 |---|---|
 | [Install](docs/install.md) | Requirements, ports, installer questions, mail setup, where files are |
-| [Assets and agents](docs/assets.md) | Add machines with the Windows or macOS agent |
+| [Assets and agents](docs/assets.md) | Add machines with the Windows, macOS or Linux agent |
 | [Run and maintain](docs/operations.md) | Scheduled jobs, common changes, changing the web address, uninstall |
 | [Upgrade](docs/upgrade.md) | Upgrade from v2.x |
 | [Security notes](docs/security.md) | What is built in and how to harden an internet-facing server |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
 | [Architecture](docs/architecture.md) | How the pieces fit together, project layout |
-| [Release notes](RELEASE_NOTES_v3.1.0.md) · [Changelog](CHANGELOG.md) | What changed in each version |
+| [Release notes](RELEASE_NOTES_v3.2.0.md) · [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Telemetry
 

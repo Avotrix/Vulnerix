@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vulnerix v3.1.0 installer (Linux and Windows).
+"""Vulnerix v3.2.0 installer (Linux and Windows).
 
   Linux:   sudo bash install.sh          (or: sudo python3 install.py)
   Windows: .\\install.ps1                 (PowerShell, or: python install.py)
@@ -383,7 +383,7 @@ def supabase_env(s):
            "KONG_HTTP_PORT": s["api_port"], "KONG_HTTPS_PORT": s["api_https_port"], "ADDITIONAL_REDIRECT_URLS": s["site_url"],
            "VULNERIX_DB_HOST_PORT": s["db_port"],
            "VULNERIX_INSTALL_ID": env.get("VULNERIX_INSTALL_ID") or vx.new_install_id(),
-           "VULNERIX_VERSION": "3.1.0",
+           "VULNERIX_VERSION": "3.2.0",
            "VULNERIX_INSTALL_DATE": env.get("VULNERIX_INSTALL_DATE") or datetime.date.today().isoformat()}
     if fresh:
         upd["FUNCTIONS_VERIFY_JWT"] = "false"
@@ -494,7 +494,7 @@ def app_env_and_python(s):
         "SCHEDULER_API_URL": f"http://localhost:{s['api_port']}", "ADMIN_EMAIL": s["admin_email"],
         # Same identifier as the one just written to the Supabase .env (install-info reads it from there).
         "VULNERIX_INSTALL_ID": sb.get("VULNERIX_INSTALL_ID", ""),
-        "VULNERIX_VERSION": "3.1.0",
+        "VULNERIX_VERSION": "3.2.0",
         "VULNERIX_INSTALL_DATE": sb.get("VULNERIX_INSTALL_DATE", ""),
         "TELEMETRY_URL": telemetry_url(old_app),
     }, quote=True)
@@ -659,14 +659,14 @@ def first_data_and_check(s):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Install Vulnerix v3.1.0")
+    ap = argparse.ArgumentParser(description="Install Vulnerix v3.2.0")
     ap.add_argument("--site-url"); ap.add_argument("--api-url"); ap.add_argument("--admin-email")
     ap.add_argument("--nvd-key"); ap.add_argument("--nvd-start-year")
     ap.add_argument("--web-port"); ap.add_argument("--api-port")
     ap.add_argument("--mail", action="store_true", help="set up mail during install")
     ap.add_argument("--no-mail", action="store_true", help="do not ask about mail")
     args = ap.parse_args()
-    print("\nVulnerix v3.1.0 installer")
+    print("\nVulnerix v3.2.0 installer")
     print(f"  App folder:      {vx.APP_DIR}")
     print(f"  Supabase folder: {vx.SUPABASE_DIR}")
     check_prereqs()

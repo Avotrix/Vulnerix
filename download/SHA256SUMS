@@ -1,3 +1,6 @@
+fd00fca3d1faf3ea3805a884163656a4ef8a83e24a1c2f632a59b689d8c62570  ./linux/install-linux.sh
+ebfcf7dc560b490fa24f7b0540cb824328f179eb3e367cf3d4f6612e4854ba58  ./linux/VulnerixAgent-amd64
+ea4d1a56091958474f74e33607394f36a5ef92e96719e0d3f793f7b1b37a2a0c  ./linux/VulnerixAgent-arm64
 8749ac3f49e0d35ac71e3ee25e23a3b5862ef83bf4d9e4bc3cce349147ddf0f6  ./mac/install.sh
 5a0fd60151bcb693cfaabccadc82dc1753d222f412a0acfdbff76c688cef8f99  ./mac/jamf-install.sh
 7145c9ddc415481fd3660b3e5dd68a57440716fdc26838232e3e4f22485e92ca  ./mac/README.txt

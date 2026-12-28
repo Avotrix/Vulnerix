@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-**Supported agents in this release: Windows and macOS.** Agent installers are in the [`download/`](../download) folder (latest version only, checksums in `download/SHA256SUMS`).
+**Supported agents in this release: Windows, macOS and Linux.** Agent installers are in the [`download/`](../download) folder (latest version only, checksums in `download/SHA256SUMS`).
 
 ## A lightweight agent
 
