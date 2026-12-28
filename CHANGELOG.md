@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **New: "Fix these first".** The dashboard and a new page list the programs to update first, ranked by real attacks instead of severity alone. CVEs in CISA's Known Exploited Vulnerabilities catalog (KEV) come first, then CVEs with a 10% or higher chance of being exploited in the next 30 days (EPSS by FIRST). Critical CVEs without an EPSS score yet are kept in the list. It covers your tech stack and all active assets, with one entry per program version.
+- **Exploit labels.** The Advisories page and the asset pages show "Known exploited" and the exploit chance next to each CVE. Asset pages list known-exploited CVEs first.
+- **New daily download.** The scheduler starts `threat_intel.py`, which downloads two public files from `cisa.gov` and `empiricalsecurity.com`, or from `raw.githubusercontent.com` if those fail. Nothing about your install is sent. Set `THREAT_INTEL="off"` in `.env` to turn it off.
+- **Upgrading:** run the installer again. The migration `20261228000000_threat_intel.sql` only adds new tables and functions, about 50 MB with data. Matching, alerts and emails are unchanged.
+
 ## v3.2.0 (December 2026)
 
 Vulnerix v3.2 adds the Linux agent.

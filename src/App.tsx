@@ -12,6 +12,7 @@ import AuthPage from "./pages/AuthPage";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import Advisories from "./pages/Advisories";
+import FixFirst from "./pages/FixFirst";
 import TechStack from "./pages/TechStack";
 import Assets from "./pages/Assets";
 import AssetDetail from "./pages/AssetDetail";
@@ -96,6 +97,14 @@ const AppRoutes = () => {
             <Dashboard />
           </ProtectedRoute>
         } 
+      />
+      <Route
+        path="/fix-first"
+        element={
+          <ProtectedRoute>
+            <FixFirst />
+          </ProtectedRoute>
+        }
       />
       <Route 
         path="/advisories" 

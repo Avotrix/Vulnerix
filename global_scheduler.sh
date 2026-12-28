@@ -21,6 +21,10 @@ mkdir -p "$PROJECT_DIR/logs"
 #   holds a lock file, so a run that starts while the previous one is still busy exits at once.
 ( cd "$PROJECT_DIR" && "$PY" cpe_worker.py >> "$PROJECT_DIR/logs/cpe_worker.log" 2>&1 ) </dev/null &
 
+# - Exploit data for "Fix these first" (threat_intel.py): known-exploited CVEs and exploit chances. Exits at
+#   once unless an update is due (about once a day). Turn it off: set THREAT_INTEL="off" in .env.
+( cd "$PROJECT_DIR" && "$PY" threat_intel.py >> "$PROJECT_DIR/logs/threat_intel.log" 2>&1 ) </dev/null &
+
 SRK=$(docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>/dev/null)
 
 # - Telemetry: anonymous usage ping, at most once a day.

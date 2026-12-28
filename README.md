@@ -48,6 +48,7 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 | **Assets and agents** | Lightweight agents for Windows, macOS and Linux report installed software, hardware and network details; the Windows agent uses about 17 MB of memory and ~0.01% CPU ([guide](docs/assets.md)) |
 | **Clients** | Group assets per customer, made for MSSPs |
 | **NVD + CERT-In feeds** | Daily download of new and changed CVEs and CERT-In advisories |
+| **Fix these first** | Ranks what to update by real attacks: known-exploited CVEs (CISA KEV) first, then those most likely to be exploited (EPSS) |
 | **Dashboard and advisories** | See affected products, severities and advisories in one place |
 | **Email alerts and digests** | Gmail, Microsoft 365 (Graph or SMTP) or any SMTP server |
 | **AI remediation** | Suggested fix steps for a vulnerability, using an OpenAI-compatible provider |

@@ -22,6 +22,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useTechStackResults, useTechStacks } from "@/hooks/useSupabaseData";
+import { useThreatIntel } from "@/hooks/useFixFirst";
+import { ExploitBadges } from "@/components/ExploitBadges";
 import { getCertInToggle } from "@/lib/storage";
 import { Advisory, TechStack } from "@/lib/mockData";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -114,6 +116,7 @@ const Advisories = () => {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+  const threatIntel = useThreatIntel(paginatedAdvisories.map((a) => a.cve_id).filter(Boolean));
 
   // ---- AI Remediation (Phase 3) ----
   const [aiOpen, setAiOpen] = useState<string | null>(null);
@@ -392,6 +395,7 @@ const Advisories = () => {
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
+                      <ExploitBadges intel={threatIntel.get(advisory.cve_id)} />
                       <span className="text-xs text-muted-foreground">
                         {formatDate(advisory.lastModified)}
                       </span>
