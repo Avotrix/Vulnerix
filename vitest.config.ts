@@ -11,6 +11,10 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}", "tests/**/*.{test,spec}.ts"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      // Deno import of the edge functions; tests replace it with vi.mock.
+      "npm:nodemailer": path.resolve(__dirname, "./tests/nodemailer.stub.ts"),
+    },
   },
 });

@@ -6,7 +6,7 @@
 
 Asks a few questions, writes the values into supabase/docker/.env, restarts the
 two mail services (auth, functions) and sends a test mail to CONTACT_TO.
-Used for: password reset, signup confirmation, vulnerability alerts, digests,
+Used for: password reset, signup confirmation, sign-in alerts, vulnerability alerts, digests,
 contact form and demo requests.
 """
 import re
@@ -152,7 +152,7 @@ def collect():
     is_mail = lambda v: bool(EMAIL_RE.match(v))
     sender = ask_valid("Sender email address (mails come from this address)", check=is_mail, why="not a valid email address")
     contact = ask_valid("Where should contact-form / demo-request mails go", sender, is_mail, "not a valid email address")
-    name = vx.ask("Sender name shown in mails", "Vulnerix")
+    name = vx.ask("Sender name shown in mails", "Vulnerix by Avotrix")
     vals = {"SMTP_ADMIN_EMAIL": sender, "SMTP_FROM_EMAIL": sender, "SMTP_SENDER_NAME": name, "CONTACT_TO": contact,
             "MS_TENANT_ID": "", "MS_CLIENT_ID": "", "MS_CLIENT_SECRET": "", "GOTRUE_HOOK_SEND_EMAIL_ENABLED": "false"}
     while True:
