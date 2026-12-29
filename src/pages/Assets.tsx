@@ -138,12 +138,12 @@ const Assets = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Hostname</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>OS</TableHead>
-                  <TableHead>Software</TableHead>
-                  <TableHead>Vulnerabilities</TableHead>
-                  <TableHead>Agent version</TableHead>
-                <TableHead>Last seen</TableHead>
+                  <TableHead className="hidden md:table-cell">Client</TableHead>
+                  <TableHead className="hidden md:table-cell">OS</TableHead>
+                  <TableHead className="hidden md:table-cell">Software</TableHead>
+                  <TableHead><span className="md:hidden">Vulns</span><span className="hidden md:inline">Vulnerabilities</span></TableHead>
+                  <TableHead className="hidden md:table-cell">Agent version</TableHead>
+                <TableHead className="hidden md:table-cell">Last seen</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -152,12 +152,20 @@ const Assets = () => {
                   const online = isAgentOnline(a);
                   return (
                     <TableRow key={a.id} className="cursor-pointer" onClick={() => navigate(`/assets/${a.id}`)}>
-                      <TableCell className="font-medium">{a.hostname || a.id}</TableCell>
-                      <TableCell>{tenantName[a.tenant_id] || "—"}</TableCell>
-                      <TableCell>{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</TableCell>
-                      <TableCell>{counts[a.id] ?? 0}</TableCell>
+                      <TableCell className="font-medium">
+                        <span className="[overflow-wrap:anywhere]">{a.hostname || a.id}</span>
+                        {/* On phones, the main hidden columns */}
+                        <div className="md:hidden mt-1 text-xs font-normal text-muted-foreground">
+                          <div>{tenantName[a.tenant_id] || "—"}</div>
+                          <div>{a.os_name || "—"}</div>
+                          <div>Seen {a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "never"}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{tenantName[a.tenant_id] || "—"}</TableCell>
+                      <TableCell className="hidden md:table-cell">{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</TableCell>
+                      <TableCell className="hidden md:table-cell">{counts[a.id] ?? 0}</TableCell>
                       <TableCell>{(vulnCounts[a.id] ?? 0) > 0 ? <Badge variant="destructive">{vulnCounts[a.id]}</Badge> : 0}</TableCell>
-                      <TableCell className="whitespace-nowrap">
+                      <TableCell className="hidden md:table-cell whitespace-nowrap">
                         {a.agent_version || "—"}
                         {a.update_status && ["pending", "downloading", "installing"].includes(a.update_status) ? (
                           <Badge variant="outline" className="ml-2">Updating to {a.update_target_version || latestFor(a)}</Badge>
@@ -170,7 +178,7 @@ const Assets = () => {
                           </button>
                         ) : null}
                       </TableCell>
-                      <TableCell>{a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "Never"}</TableCell>
+                      <TableCell className="hidden md:table-cell">{a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "Never"}</TableCell>
                       <TableCell>
                         {a.status === "retired" ? (
                           <Badge variant="secondary">Retired</Badge>

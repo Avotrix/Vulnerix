@@ -398,7 +398,7 @@ const TechStack = () => {
               {techStacks.length} products in your tech stack
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
@@ -443,22 +443,23 @@ const TechStack = () => {
             <table className="w-full">
               <thead className="bg-muted/50 border-b border-border">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Organization
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Vendor
+                  <th className="px-4 md:px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    <span className="md:hidden">Product</span>
+                    <span className="hidden md:inline">Vendor</span>
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Product Name
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Version
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Email ID
                   </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="px-4 md:px-6 py-4 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -467,40 +468,50 @@ const TechStack = () => {
                 {filteredStacks.map((stack) => (
                   <tr key={stack.id} className="hover:bg-muted/30 transition-colors">
                     {/* Organization */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span className="font-medium text-foreground">{stack.organization || '-'}</span>
                     </td>
                     
-                    {/* Vendor */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                    {/* Vendor. On phones this cell also carries the columns that do not fit. */}
+                    <td className="px-4 md:px-6 py-4">
+                      <div className="flex items-start md:items-center gap-3">
+                        <div className="h-8 w-8 shrink-0 rounded-lg bg-accent/10 flex items-center justify-center">
                           <Package className="h-4 w-4 text-accent" />
                         </div>
-                        <span className="font-medium">{stack.vendorName}</span>
+                        <span className="hidden md:inline font-medium">{stack.vendorName}</span>
+                        <div className="md:hidden min-w-0 space-y-1 text-sm">
+                          <div className="font-medium text-foreground break-words [overflow-wrap:anywhere]">
+                            {stack.vendorName} {stack.productName}
+                          </div>
+                          <div>
+                            <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">{stack.productVersion}</span>
+                          </div>
+                          <div className="text-muted-foreground">{stack.organization || '-'}</div>
+                          <EmailDisplay emailList={stack.emailList || stack.emailId} />
+                        </div>
                       </div>
                     </td>
                     
                     {/* Product Name */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span>{stack.productName}</span>
                     </td>
                     
                     {/* Version */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span className="font-mono text-sm bg-muted px-2 py-1 rounded">
                         {stack.productVersion}
                       </span>
                     </td>
                     
                     {/* Email */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4 min-w-[220px]">
                       <EmailDisplay emailList={stack.emailList || stack.emailId} />
                     </td>
                     
                     {/* Actions */}
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-2 md:px-6 py-4 text-right align-top md:align-middle">
+                      <div className="flex items-center justify-end gap-0 md:gap-2">
                         <Button
                           data-demo-lock
                           variant="ghost"

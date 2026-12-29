@@ -10,6 +10,8 @@
 - **Login by emailed code (optional):** with `LOGIN_EMAIL_CODE=true` every login also needs a 6-digit code sent by email. Off by default. It needs a reverse proxy rule, see docs/security.md.
 - **Tech Stack export:** a new Export button downloads your full tech stack as CSV or Excel, in the same columns as the upload template.
 - **Alert mails:** advisories that are newly matched to your products now count as new, even if the CVE itself is older than 7 days. A failed "all clear" mail is tried again on the next run.
+- **Works on phones and tablets:** the main menu (Dashboard, Advisories, Tech Stack, Assets, Clients, Contact) was missing on small screens. It now opens from a menu button at the top left. The Tech Stack list, which looked empty on a phone, and the other pages, dialogs and the admin panel now fit the screen.
+- **Contact page:** it now shows the real Avotrix email, phone numbers and offices instead of placeholder text.
 - **Version in the web app:** the version you are running is shown at the bottom of every page after you sign in.
 - **Fixed: CVE matching stopped for some products, for example Apache Tomcat.** It happened when two CERT-In advisories listed the same CVE, or when one account had the same product under two organisations. The CVE is now saved once, with the newest advisory.
 
