@@ -52,7 +52,9 @@ export const DemoGate = ({ active = IS_DEMO }: { active?: boolean }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Lock className="h-5 w-5 text-accent" /> Sign up to use this feature</DialogTitle>
             <DialogDescription>
-              This is a view-only demo with sample data. Create a free account to add your own assets and tech stack and get alerts for them.
+              This is a view-only demo with sample data. Create a free account to add your own tech stack and get alerts for it.
+              Assets and Clients are for admins: to use them,{" "}
+              <a href="https://github.com/Avotrix/Vulnerix" target="_blank" rel="noopener noreferrer" className="text-accent underline">install Vulnerix on your own server</a>.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
