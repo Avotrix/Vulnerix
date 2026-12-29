@@ -251,10 +251,8 @@ const AssetDetail = () => {
             </div>
           </div>
           {a.status === "active" && (
-            <div className="flex gap-3">
-              <Button data-demo-lock variant="outline" onClick={refresh} disabled={busy}>
             <div className="flex flex-wrap gap-3">
-              <Button variant="outline" onClick={refresh} disabled={busy}>
+              <Button data-demo-lock variant="outline" onClick={refresh} disabled={busy}>
                 <RefreshCw className="h-4 w-4 mr-2" /> Refresh inventory now
               </Button>
               <Button data-demo-lock variant="outline" onClick={rescan} disabled={busy || scanning}>
