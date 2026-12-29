@@ -411,11 +411,11 @@ const TechStack = () => {
                 <DropdownMenuItem onClick={() => handleExport("xlsx")}>Excel (.xlsx)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" onClick={() => setIsManualModalOpen(true)}>
+            <Button data-demo-lock variant="outline" onClick={() => setIsManualModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Manually
             </Button>
-            <Button variant="accent" onClick={() => setIsUploadModalOpen(true)}>
+            <Button data-demo-lock variant="accent" onClick={() => setIsUploadModalOpen(true)}>
               <Upload className="h-4 w-4 mr-2" />
               Upload File
             </Button>
@@ -502,6 +502,7 @@ const TechStack = () => {
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Button
+                          data-demo-lock
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(stack)}
@@ -512,6 +513,7 @@ const TechStack = () => {
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
+                              data-demo-lock
                               variant="ghost"
                               size="sm"
                               className="text-destructive hover:text-destructive"
@@ -555,11 +557,11 @@ const TechStack = () => {
               </p>
               {!searchQuery && (
                 <div className="flex items-center justify-center gap-3">
-                  <Button variant="outline" onClick={() => setIsManualModalOpen(true)}>
+                  <Button data-demo-lock variant="outline" onClick={() => setIsManualModalOpen(true)}>
                     <Plus className="h-4 w-4 mr-2" />
                     Add Manually
                   </Button>
-                  <Button variant="accent" onClick={() => setIsUploadModalOpen(true)}>
+                  <Button data-demo-lock variant="accent" onClick={() => setIsUploadModalOpen(true)}>
                     <Upload className="h-4 w-4 mr-2" />
                     Upload File
                   </Button>

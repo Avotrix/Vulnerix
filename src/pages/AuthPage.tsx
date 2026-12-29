@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import vulnerixLogo from "@/assets/vulnerix-logo.png";
 import ForgotPasswordModal from "@/components/modals/ForgotPasswordModal";
 import PasswordStrengthIndicator from "@/components/PasswordStrengthIndicator";
+import { DEMO_ENABLED, enterDemo } from "@/demo/mode";
 import { validatePassword, PasswordRuleStatus } from "@/utils/passwordValidator";
 
 const AuthPage = () => {
@@ -359,6 +360,15 @@ const AuthPage = () => {
                 </button>
               </p>
             </div>
+
+            {DEMO_ENABLED && (
+              <div className="mt-6 pt-6 border-t border-border text-center">
+                <Button type="button" variant="outline" size="lg" className="w-full" onClick={enterDemo}>
+                  Try the live demo
+                </Button>
+                <p className="mt-2 text-xs text-muted-foreground">No account needed. View only, with sample data.</p>
+              </div>
+            )}
           </motion.div>
         </div>
       </div>

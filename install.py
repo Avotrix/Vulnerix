@@ -653,7 +653,8 @@ def frontend(s):
     sb = vx.read_env(vx.SB_ENV)
     vx.run(["docker", "build", "-t", vx.FRONTEND_CONTAINER, "--build-arg", f"VITE_SUPABASE_URL={s['api_url']}",
             "--build-arg", f"VITE_SUPABASE_PUBLISHABLE_KEY={sb['ANON_KEY']}",
-            "--build-arg", f"VITE_LOGIN_EMAIL_CODE={'true' if vx.login_email_code(sb) else 'false'}", str(vx.APP_DIR)], capture=True)
+            "--build-arg", f"VITE_LOGIN_EMAIL_CODE={'true' if vx.login_email_code(sb) else 'false'}",
+            "--build-arg", f"VITE_DEMO={'true' if vx.public_demo(vx.read_env(vx.APP_ENV)) else 'false'}", str(vx.APP_DIR)], capture=True)
     vx.run(["docker", "rm", "-f", vx.FRONTEND_CONTAINER], check=False, capture=True)
     vx.run(["docker", "run", "-d", "--name", vx.FRONTEND_CONTAINER, "--restart", "unless-stopped",
             "-p", f"{s['web_port']}:80", vx.FRONTEND_CONTAINER], capture=True)

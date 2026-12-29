@@ -779,7 +779,7 @@ const Settings = () => {
                 <Label className="text-base">Refresh Tech Stack Now</Label>
                 <p className="text-sm text-muted-foreground">Re-match your tech stack against the latest NVD &amp; CERT-In data</p>
               </div>
-              <Button variant="outline" size="sm" onClick={handleRefreshNow} disabled={isRefreshing}>
+              <Button data-demo-lock variant="outline" size="sm" onClick={handleRefreshNow} disabled={isRefreshing}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
                 {isRefreshing ? "Refreshing..." : "Refresh Now"}
               </Button>
@@ -791,6 +791,7 @@ const Settings = () => {
                 <p className="text-sm text-muted-foreground">Automatically refresh advisory data</p>
               </div>
               <Switch
+                data-demo-lock
                 checked={settings.autoRefresh}
                 onCheckedChange={(checked) => updateSetting('autoRefresh', checked)}
               />
@@ -923,7 +924,7 @@ const Settings = () => {
                 <p className="text-xs text-muted-foreground">Key is stored securely and never shown in full.</p>
               )}
             </div>
-            <Button variant="accent" onClick={handleSaveAiKey} disabled={aiSaving}>
+            <Button data-demo-lock variant="accent" onClick={handleSaveAiKey} disabled={aiSaving}>
               <Save className="h-4 w-4 mr-2" />
               {aiSaving ? 'Saving...' : 'Save AI Key'}
             </Button>
@@ -987,6 +988,7 @@ const Settings = () => {
                 </p>
               </div>
               <Button 
+                data-demo-lock
                 variant="destructive" 
                 size="sm"
                 onClick={() => setShowDeleteDialog(true)}
@@ -1000,7 +1002,7 @@ const Settings = () => {
 
         {/* Save Button */}
         <div className="flex justify-end">
-          <Button variant="accent" onClick={handleSave} disabled={isSaving}>
+          <Button data-demo-lock variant="accent" onClick={handleSave} disabled={isSaving}>
             {isSaving ? 'Saving...' : (
               <>
                 <Save className="h-4 w-4 mr-2" />

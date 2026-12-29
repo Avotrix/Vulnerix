@@ -258,7 +258,7 @@ const Contact = () => {
                   </div>
 
                   <div className="pt-2">
-                    <Button type="submit" variant="accent" className="w-full sm:w-auto" disabled={isSubmitting || noSupport}>
+                    <Button data-demo-lock type="submit" variant="accent" className="w-full sm:w-auto" disabled={isSubmitting || noSupport}>
                       {isSubmitting ? (
                         'Sending...'
                       ) : (

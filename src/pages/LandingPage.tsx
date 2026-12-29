@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import DemoTour from "@/components/DemoTour";
 import RequestDemoModal from "@/components/modals/RequestDemoModal";
+import { DEMO_ENABLED, enterDemo } from "@/demo/mode";
 
 import vulnerixAnim from "@/assets/vulnerix-anim.gif";
 import vulnerixDashboard from "@/assets/vulnerix-dashboard-preview.png";
@@ -178,12 +179,17 @@ const LandingPage = () => {
               y: 0
             }} transition={{
               delay: 0.5
-            }} className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            }} className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-4">
               <Link to="/auth?mode=register">
                 <Button variant="hero" size="xl">
                   Sign Up
                 </Button>
               </Link>
+              {DEMO_ENABLED && (
+                <Button variant="hero-outline" size="xl" onClick={enterDemo}>
+                  Try Live Demo
+                </Button>
+              )}
               <Button variant="hero-outline" size="xl" onClick={() => setShowRequestDemo(true)}>
                 Request Demo
               </Button>
@@ -357,12 +363,17 @@ const LandingPage = () => {
               <p className="text-lg text-muted-foreground mb-8 max-w-xl mx-auto">
                 Start monitoring vulnerabilities in minutes. No credit card required.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-4">
                 <Link to="/auth">
                   <Button variant="hero" size="xl">
                     Sign In
                   </Button>
                 </Link>
+                {DEMO_ENABLED && (
+                  <Button variant="navy-outline" size="xl" onClick={enterDemo}>
+                    Try Live Demo
+                  </Button>
+                )}
                 <Button variant="navy-outline" size="xl" onClick={() => setShowRequestDemo(true)}>
                   Request Demo
                 </Button>

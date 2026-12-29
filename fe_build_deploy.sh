@@ -26,11 +26,17 @@ else
 fi
 echo "Login by emailed code: $LOGIN_CODE"
 
+# Public demo on sample data (docs/demo.md). Off unless .env says VITE_DEMO="true".
+DEMO=false
+if grep -qiE '^VITE_DEMO="?true"?[[:space:]]*$' .env; then DEMO=true; fi
+echo "Public demo: $DEMO"
+
 echo "Building vulnerix-frontend:latest with VITE_SUPABASE_URL=$VITE_URL (key len ${#VITE_KEY})"
 docker build \
   --build-arg VITE_SUPABASE_URL="$VITE_URL" \
   --build-arg VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_KEY" \
   --build-arg VITE_LOGIN_EMAIL_CODE="$LOGIN_CODE" \
+  --build-arg VITE_DEMO="$DEMO" \
   -t vulnerix-frontend:latest . 2>&1 | tail -6
 
 # Verify the URL is embedded before deploying (guards against blank-app regressions).

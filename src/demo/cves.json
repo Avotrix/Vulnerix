@@ -1,0 +1,384 @@
+{
+ "CVE-2024-21762": {
+  "cvss": 9.6,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-02-09",
+  "fixed": "7.2.7",
+  "description": "A out-of-bounds write vulnerability in Fortinet FortiOS 7.4.0 through 7.4.2, FortiOS 7.2.0 through 7.2.6, FortiOS 7.0.0 through 7.0.13, FortiOS 6.4.0 through 6.4.14, FortiOS 6.2.0 through 6.2.15, FortiOS 6.0 all versions, FortiProxy 7.4.0 through 7.4.2, FortiProxy 7.2.0 through 7.2.8, FortiProxy 7.0.0 through 7.0.14, FortiProxy 2.0.0 through 2.0.13, FortiProxy 01.02 all versions, FortiProxy 1.2 all versions,..."
+ },
+ "CVE-2024-23113": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-02-15",
+  "fixed": "7.2.7",
+  "description": "A use of externally-controlled format string in Fortinet FortiOS versions 7.4.0 through 7.4.2, 7.2.0 through 7.2.6, 7.0.0 through 7.0.13, FortiProxy versions 7.4.0 through 7.4.2, 7.2.0 through 7.2.8, 7.0.0 through 7.0.14, FortiPAM versions 1.2.0, 1.1.0 through 1.1.2, 1.0.0 through 1.0.3, FortiSwitchManager versions 7.2.0 through 7.2.3, 7.0.0 through 7.0.3 allows attacker to execute unauthorized code or commands via..."
+ },
+ "CVE-2025-24813": {
+  "cvss": 10,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-03-10",
+  "fixed": "9.0.99",
+  "description": "Path Equivalence: 'file.Name' (Internal Dot) leading to Remote Code Execution and/or Information disclosure and/or malicious content added to uploaded files via write enabled Default Servlet in Apache Tomcat. This issue affects Apache Tomcat: from 11.0.0-M1 through 11.0.2, from 10.1.0-M1 through 10.1.34, from 9.0.0.M1 through 9.0.98.",
+  "certIn": "CIVN-2025-0047",
+  "certInSeverity": "critical"
+ },
+ "CVE-2024-38476": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-07-01",
+  "fixed": "2.4.60",
+  "description": "Vulnerability in core of Apache HTTP Server 2.4.59 and earlier are vulnerably to information disclosure, SSRF or local script execution via backend applications whose response headers are malicious or exploitable. Users are recommended to upgrade to version 2.4.60, which fixes this issue."
+ },
+ "CVE-2024-38475": {
+  "cvss": 9.1,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-07-01",
+  "fixed": "2.4.60",
+  "description": "Improper escaping of output in mod_rewrite in Apache HTTP Server 2.4.59 and earlier allows an attacker to map URLs to filesystem locations that are permitted to be served by the server but are not intentionally/directly reachable by any URL, resulting in code execution or source code disclosure."
+ },
+ "CVE-2024-38474": {
+  "cvss": 8.1,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2024-07-01",
+  "fixed": "2.4.60",
+  "description": "Substitution encoding issue in mod_rewrite in Apache HTTP Server 2.4.59 and earlier allows attacker to execute scripts in directories permitted by the configuration but not directly reachable by any URL or source disclosure of scripts meant to only to be executed as CGI. Users are recommended to upgrade to version 2.4.60, which fixes this issue."
+ },
+ "CVE-2024-40898": {
+  "cvss": 9.1,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-07-18",
+  "fixed": "2.4.62",
+  "description": "SSRF in Apache HTTP Server on Windows with mod_rewrite in server/vhost context, allows to potentially leak NTML hashes to a malicious server via SSRF and malicious requests. Users are recommended to upgrade to version 2.4.62 which fixes this issue.",
+  "certIn": "CIVN-2024-0226",
+  "certInSeverity": "medium"
+ },
+ "CVE-2024-23897": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-01-24",
+  "fixed": "2.442",
+  "description": "Jenkins 2.441 and earlier, LTS 2.426.2 and earlier does not disable a feature of its CLI command parser that replaces an '@' character followed by a file path in an argument with the file's contents, allowing unauthenticated attackers to read arbitrary files on the Jenkins controller file system."
+ },
+ "CVE-2024-43044": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2024-08-07",
+  "fixed": "2.471",
+  "description": "Jenkins 2.470 and earlier, LTS 2.452.3 and earlier allows agent processes to read arbitrary files from the Jenkins controller file system by using the `ClassLoaderProxy#fetchJar` method in the Remoting library.",
+  "certIn": "CIVN-2024-0246",
+  "certInSeverity": "high"
+ },
+ "CVE-2024-3400": {
+  "cvss": 10,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-04-12",
+  "fixed": "11.1.2-h3",
+  "description": "A command injection as a result of arbitrary file creation vulnerability in the GlobalProtect feature of Palo Alto Networks PAN-OS software for specific PAN-OS versions and distinct feature configurations may enable an unauthenticated attacker to execute arbitrary code with root privileges on the firewall. Cloud NGFW, Panorama appliances, and Prisma Access are not impacted by this vulnerability."
+ },
+ "CVE-2024-0012": {
+  "cvss": 9.3,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-11-18",
+  "fixed": "11.1.5-h1",
+  "description": "An authentication bypass in Palo Alto Networks PAN-OS software enables an unauthenticated attacker with network access to the management web interface to gain PAN-OS administrator privileges to perform administrative actions, tamper with the configuration, or exploit other authenticated privilege escalation vulnerabilities like CVE-2024-9474 https://security.paloaltonetworks.com/CVE-2024-9474 ."
+ },
+ "CVE-2024-9474": {
+  "cvss": 6.9,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2024-11-18",
+  "fixed": "11.1.5-h1",
+  "description": "A privilege escalation vulnerability in Palo Alto Networks PAN-OS software allows a PAN-OS administrator with access to the management web interface to perform actions on the firewall with root privileges. Cloud NGFW and Prisma Access are not impacted by this vulnerability."
+ },
+ "CVE-2025-0282": {
+  "cvss": 9,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-01-08",
+  "fixed": "22.7R2.5",
+  "description": "A stack-based buffer overflow in Ivanti Connect Secure before version 22.7R2.5, Ivanti Policy Secure before version 22.7R1.2, and Ivanti Neurons for ZTA gateways before version 22.7R2.3 allows a remote unauthenticated attacker to achieve remote code execution.",
+  "certIn": "CIVN-2025-0004",
+  "certInSeverity": "critical"
+ },
+ "CVE-2025-22457": {
+  "cvss": 9,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-04-03",
+  "fixed": "22.7R2.6",
+  "description": "A stack-based buffer overflow in Ivanti Connect Secure before version 22.7R2.6, Ivanti Policy Secure before version 22.7R1.4, and Ivanti ZTA Gateways before version 22.8R2.2 allows a remote unauthenticated attacker to achieve remote code execution."
+ },
+ "CVE-2024-7348": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2024-08-08",
+  "fixed": "16.4",
+  "description": "Time-of-check Time-of-use (TOCTOU) race condition in pg_dump in PostgreSQL allows an object creator to execute arbitrary SQL functions as the user running pg_dump, which is often a superuser. The attack involves replacing another relation type with a view or foreign table. The attack requires waiting for pg_dump to start, but winning the race condition is trivial if the attacker retains an open transaction."
+ },
+ "CVE-2025-1094": {
+  "cvss": 8.1,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-02-13",
+  "fixed": "16.7",
+  "description": "Improper neutralization of quoting syntax in PostgreSQL libpq functions PQescapeLiteral(), PQescapeIdentifier(), PQescapeString(), and PQescapeStringConn() allows a database input provider to achieve SQL injection in certain usage patterns. Specifically, SQL injection requires the application to use the function result to construct input to psql, the PostgreSQL interactive terminal."
+ },
+ "CVE-2025-5777": {
+  "cvss": 9.3,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-06-17",
+  "fixed": "14.1-43.56",
+  "description": "Insufficient input validation leading to memory overread when the NetScaler is configured as a Gateway (VPN virtual server, ICA Proxy, CVPN, RDP Proxy) OR AAA virtual server"
+ },
+ "CVE-2025-6543": {
+  "cvss": 9.2,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-06-25",
+  "fixed": "14.1-47.46",
+  "description": "Memory overflow vulnerability leading to unintended control flow and Denial of Service in NetScaler ADC and NetScaler Gateway when configured as Gateway (VPN virtual server, ICA Proxy, CVPN, RDP Proxy) OR AAA virtual server"
+ },
+ "CVE-2024-6387": {
+  "cvss": 8.1,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2024-07-01",
+  "fixed": "9.8p1",
+  "description": "A security regression (CVE-2006-5051) was discovered in OpenSSH's server (sshd). There is a race condition which can lead sshd to handle some signals in an unsafe manner. An unauthenticated, remote attacker may be able to trigger it by failing to authenticate within a set time period."
+ },
+ "CVE-2025-26465": {
+  "cvss": 6.8,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2025-02-18",
+  "fixed": "9.9p2",
+  "description": "A vulnerability was found in OpenSSH when the VerifyHostKeyDNS option is enabled. A machine-in-the-middle attack can be performed by a malicious machine impersonating a legit server. This issue occurs due to how OpenSSH mishandles error codes in specific conditions when verifying the host key."
+ },
+ "CVE-2025-26466": {
+  "cvss": 5.9,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2025-02-28",
+  "fixed": "9.9p2",
+  "description": "A flaw was found in the OpenSSH package. For each ping packet the SSH server receives, a pong packet is allocated in a memory buffer and stored in a queue of packages. It is only freed when the server/client key exchange has finished. A malicious client may keep sending such packages, leading to an uncontrolled increase in memory consumption on the server side."
+ },
+ "CVE-2025-5419": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-06-02",
+  "fixed": "137.0.7151.68",
+  "description": "Out of bounds read and write in V8 in Google Chrome prior to 137.0.7151.68 allowed a remote attacker to potentially exploit heap corruption via a crafted HTML page. (Chromium security severity: High)",
+  "certIn": "CIVN-2025-0116",
+  "certInSeverity": "high"
+ },
+ "CVE-2025-6554": {
+  "cvss": 8.1,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-06-30",
+  "fixed": "138.0.7204.96",
+  "description": "Type confusion in V8 in Google Chrome prior to 138.0.7204.96 allowed a remote attacker to perform arbitrary read/write via a crafted HTML page. (Chromium security severity: High)"
+ },
+ "CVE-2025-6558": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-07-15",
+  "fixed": "138.0.7204.157",
+  "description": "Insufficient validation of untrusted input in ANGLE and GPU in Google Chrome prior to 138.0.7204.157 allowed a remote attacker to potentially perform a sandbox escape via a crafted HTML page. (Chromium security severity: High)"
+ },
+ "CVE-2025-10585": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-09-24",
+  "fixed": "140.0.7339.185",
+  "description": "Type confusion in V8 in Google Chrome prior to 140.0.7339.185 allowed a remote attacker to potentially exploit heap corruption via a crafted HTML page. (Chromium security severity: High)",
+  "certIn": "CIVN-2025-0217",
+  "certInSeverity": "high"
+ },
+ "CVE-2024-7347": {
+  "cvss": 4.7,
+  "severity": "medium",
+  "vector": "Local",
+  "published": "2024-08-14",
+  "fixed": "1.26.2",
+  "description": "NGINX Open Source and NGINX Plus have a vulnerability in the ngx_http_mp4_module, which might allow an attacker to over-read NGINX worker memory resulting in its termination, using a specially crafted mp4 file. The issue only affects NGINX if it is built with the ngx_http_mp4_module and the mp4 directive is used in the configuration file."
+ },
+ "CVE-2025-23419": {
+  "cvss": 4.3,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2025-02-05",
+  "fixed": "1.26.3",
+  "description": "When multiple server blocks are configured to share the same IP address and port, an attacker can use session resumption to bypass client certificate authentication requirements on these servers."
+ },
+ "CVE-2024-40711": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-09-07",
+  "fixed": "12.2",
+  "description": "A deserialization of untrusted data vulnerability with a malicious payload can allow an unauthenticated remote code execution (RCE)."
+ },
+ "CVE-2025-23120": {
+  "cvss": 9.9,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-03-20",
+  "fixed": "12.3.1",
+  "description": "A vulnerability allowing remote code execution (RCE) for domain users."
+ },
+ "CVE-2025-49844": {
+  "cvss": 10,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-10-03",
+  "fixed": "8.2.2",
+  "description": "Redis is an open source, in-memory database that persists on disk. Versions 8.2.1 and below allow an authenticated user to use a specially crafted Lua script to manipulate the garbage collector, trigger a use-after-free and potentially lead to remote code execution. The problem exists in all versions of Redis with Lua scripting. This issue is fixed in version 8.2.2."
+ },
+ "CVE-2024-11053": {
+  "cvss": 3.4,
+  "severity": "low",
+  "vector": "Network",
+  "published": "2024-12-11",
+  "fixed": "8.11.1",
+  "description": "When asked to both use a `.netrc` file for credentials and to follow HTTP redirects, curl could leak the password used for the first host to the followed-to host under certain circumstances. This flaw only manifests itself if the netrc file has an entry that matches the redirect target hostname but the entry either omits just the password or omits both login and password."
+ },
+ "CVE-2025-0167": {
+  "cvss": 3.4,
+  "severity": "low",
+  "vector": "Network",
+  "published": "2025-02-05",
+  "fixed": "8.12.0",
+  "description": "When asked to use a `.netrc` file for credentials **and** to follow HTTP redirects, curl could leak the password used for the first host to the followed-to host under certain circumstances. This flaw only manifests itself if the netrc file has a `default` entry that omits both login and password. A rare circumstance."
+ },
+ "CVE-2024-37079": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-06-18",
+  "fixed": "8.0 U2d",
+  "description": "vCenter Server contains a heap-overflow vulnerability in the implementation of the DCERPC protocol. A malicious actor with network access to vCenter Server may trigger this vulnerability by sending a specially crafted network packet potentially leading to remote code execution."
+ },
+ "CVE-2025-49144": {
+  "cvss": 7.3,
+  "severity": "high",
+  "vector": "Local",
+  "published": "2025-06-23",
+  "fixed": "8.8.2",
+  "description": "Notepad++ is a free and open-source source code editor. In versions 8.8.1 and prior, a privilege escalation vulnerability exists in the Notepad++ v8.8.1 installer that allows unprivileged users to gain SYSTEM-level privileges through insecure executable search paths.",
+  "certIn": "CIVN-2025-0134",
+  "certInSeverity": "high"
+ },
+ "CVE-2025-49704": {
+  "cvss": 8.8,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-07-08",
+  "fixed": "16.0.10417.20027",
+  "description": "Improper control of generation of code ('code injection') in Microsoft Office SharePoint allows an authorized attacker to execute code over a network."
+ },
+ "CVE-2025-53770": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-07-20",
+  "fixed": "16.0.10417.20037",
+  "description": "Deserialization of untrusted data in on-premises Microsoft SharePoint Server allows an unauthorized attacker to execute code over a network. Microsoft is aware that an exploit for CVE-2025-53770 exists in the wild. Microsoft is preparing and fully testing a comprehensive update to address this vulnerability."
+ },
+ "CVE-2025-53771": {
+  "cvss": 6.5,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2025-07-20",
+  "fixed": "16.0.10417.20037",
+  "description": "Improper authentication in Microsoft Office SharePoint allows an unauthorized attacker to perform spoofing over a network."
+ },
+ "CVE-2025-32463": {
+  "cvss": 9.3,
+  "severity": "critical",
+  "vector": "Local",
+  "published": "2025-06-30",
+  "fixed": "1.9.17p1",
+  "description": "Sudo before 1.9.17p1 allows local users to obtain root access because /etc/nsswitch.conf from a user-controlled directory is used with the --chroot option."
+ },
+ "CVE-2025-0411": {
+  "cvss": 7,
+  "severity": "high",
+  "vector": "Local",
+  "published": "2025-01-25",
+  "fixed": "24.09",
+  "description": "7-Zip Mark-of-the-Web Bypass Vulnerability. This vulnerability allows remote attackers to bypass the Mark-of-the-Web protection mechanism on affected installations of 7-Zip. User interaction is required to exploit this vulnerability in that the target must visit a malicious page or open a malicious file. The specific flaw exists within the handling of archived files."
+ },
+ "CVE-2025-8088": {
+  "cvss": 8.4,
+  "severity": "high",
+  "vector": "Local",
+  "published": "2025-08-08",
+  "fixed": "7.13",
+  "description": "A path traversal vulnerability affecting the Windows version of WinRAR allows the attackers to execute arbitrary code by crafting malicious archive files. This vulnerability was exploited in the wild and was discovered by Anton Cherepanov, Peter Košinár, and Peter Strýček from ESET."
+ },
+ "CVE-2025-6218": {
+  "cvss": 7.8,
+  "severity": "high",
+  "vector": "Local",
+  "published": "2025-06-21",
+  "fixed": "7.12",
+  "description": "RARLAB WinRAR Directory Traversal Remote Code Execution Vulnerability. This vulnerability allows remote attackers to execute arbitrary code on affected installations of RARLAB WinRAR. User interaction is required to exploit this vulnerability in that the target must visit a malicious page or open a malicious file. The specific flaw exists within the handling of file paths within archive files."
+ },
+ "CVE-2024-31497": {
+  "cvss": 5.9,
+  "severity": "medium",
+  "vector": "Network",
+  "published": "2024-04-15",
+  "fixed": "0.81",
+  "description": "In PuTTY 0.68 through 0.80 before 0.81, biased ECDSA nonce generation allows an attacker to recover a user's NIST P-521 secret key via a quick attack in approximately 60 signatures. This is especially important in a scenario where an adversary is able to read messages signed by PuTTY or Pageant."
+ },
+ "CVE-2024-32002": {
+  "cvss": 9.1,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2024-05-14",
+  "fixed": "2.45.1",
+  "description": "Git is a revision control system. Prior to versions 2.45.1, 2.44.1, 2.43.4, 2.42.2, 2.41.1, 2.40.2, and 2.39.4, repositories with submodules can be crafted in a way that exploits a bug in Git whereby it can be fooled into writing files not into the submodule's worktree but into a `.git/` directory."
+ },
+ "CVE-2025-48384": {
+  "cvss": 8.1,
+  "severity": "high",
+  "vector": "Network",
+  "published": "2025-07-08",
+  "fixed": "2.45.4",
+  "description": "Git is a fast, scalable, distributed revision control system with an unusually rich command set that provides both high-level operations and full access to internals. When reading a config value, Git strips any trailing carriage return and line feed (CRLF). When writing a config entry, values with a trailing CR are not quoted, causing the CR to be lost when the config is later read."
+ },
+ "CVE-2024-13176": {
+  "cvss": 4.6,
+  "severity": "medium",
+  "vector": "Physical",
+  "published": "2025-01-20",
+  "fixed": "3.0.16",
+  "description": "Issue summary: A timing side-channel which could potentially allow recovering the private key exists in the ECDSA signature computation. Impact summary: A timing side-channel in ECDSA signature computations could allow recovering the private key by an attacker. However, measuring the timing would require either local access to the signing application or a very fast network connection with low latency."
+ },
+ "CVE-2025-9230": {
+  "cvss": 9.8,
+  "severity": "critical",
+  "vector": "Network",
+  "published": "2025-09-30",
+  "fixed": "3.0.18",
+  "description": "Issue summary: An application trying to decrypt CMS messages encrypted using password based encryption can trigger an out-of-bounds read and write. Impact summary: This out-of-bounds read may trigger a crash which leads to Denial of Service for an application."
+ }
+}
