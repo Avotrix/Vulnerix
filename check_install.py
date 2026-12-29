@@ -110,7 +110,7 @@ def main():
         if vx.http_json(f"{api}/auth/v1/settings", headers={"apikey": anon})[0] != 200:
             check("password-only login is blocked at the public address", False, "", f"could not reach {api} from here, so this was not checked: see docs/security.md, 'Login by emailed code'", warn_only=True)
         else:
-            open_paths = [p for p in ("token?grant_type=password", "otp")
+            open_paths = [p for p in ("token?grant_type=password", "token?grant%5Ftype=password&grant_type=refresh_token", "otp")
                           if vx.http_json(f"{api}/auth/v1/{p}", data={}, headers={"apikey": anon})[0] not in (403, 404)]
             check("password-only login is blocked at the public address", not open_paths, api,
                   f"{api} still accepts {', '.join(open_paths)}, so the login code can be skipped: see docs/security.md, 'Login by emailed code'")
