@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { User, Mail, Building, Save } from "lucide-react";
+import { User, Mail, Building, Save, Fingerprint, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +29,14 @@ const Profile = () => {
     phone: '',
     role: ''
   });
+
+  // Instance ID (the server's VULNERIX_INSTALL_ID, the same value telemetry sends): read-only, from the backend.
+  const [instanceId, setInstanceId] = useState("");
+  useEffect(() => {
+    supabase.functions.invoke('install-info')
+      .then(({ data, error }) => { if (!error && data?.install_id) setInstanceId(String(data.install_id)); })
+      .catch(() => { /* not critical: the page works without it */ });
+  }, []);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -239,6 +247,21 @@ const Profile = () => {
                   value={profile.phone}
                   onChange={(e) => setProfile(prev => ({ ...prev, phone: e.target.value }))}
                 />
+              </div>
+
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="instance-id">Instance ID</Label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input id="instance-id" className="pl-10 font-mono" value={instanceId || "Not available"} readOnly disabled />
+                  </div>
+                  <Button type="button" variant="outline" size="icon" disabled={!instanceId} title="Copy Instance ID"
+                    onClick={() => navigator.clipboard?.writeText(instanceId).then(() => toast({ title: "Instance ID copied" }))}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">Identifies this Vulnerix server. Set by the installer; it cannot be changed here. Quote it when you contact support.</p>
               </div>
             </div>
 

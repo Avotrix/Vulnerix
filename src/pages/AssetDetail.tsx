@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Download, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { downloadAssetSoftwareReport, downloadAssetVulnReport } from "@/lib/reports";
 import {
   AssetDetail as AssetDetailType,
   AssetVuln,
@@ -124,6 +125,20 @@ const AssetDetail = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const [reporting, setReporting] = useState<"vulns" | "software" | null>(null);
+  const report = async (kind: "vulns" | "software") => {
+    if (!detail) return;
+    setReporting(kind);
+    try {
+      if (kind === "vulns") await downloadAssetVulnReport(detail.agent, detail.tenant_name, vulns);
+      else await downloadAssetSoftwareReport(detail.agent, detail.tenant_name, software, scans);
+    } catch (e) {
+      toast({ title: "Report failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setReporting(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -248,6 +263,14 @@ const AssetDetail = () => {
               ) : latestAgent ? <Badge variant="outline" className="border-emerald-500 text-emerald-600">Up to date</Badge> : null}
               <WhatsNewDialog open={whatsNew} onOpenChange={setWhatsNew} installed={a.agent_version} hostname={a.hostname} platform={agentPlatform(a.os_name)} />
               {a.auto_update && <Badge variant="outline">Auto-update on</Badge>}
+            </div>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <Button size="sm" variant="outline" disabled={!!reporting || vulns.length === 0} onClick={() => report("vulns")} title="Excel file with one row per CVE on this asset">
+                {reporting === "vulns" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />} Download vulnerabilities
+              </Button>
+              <Button size="sm" variant="outline" disabled={!!reporting || software.length === 0} onClick={() => report("software")} title="Excel file with the installed software on this asset">
+                {reporting === "software" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />} Download software
+              </Button>
             </div>
           </div>
           {a.status === "active" && (
@@ -404,7 +427,6 @@ const AssetDetail = () => {
           </TabsContent>
 
           <TabsContent value="vulns" className="space-y-4">
-            {isLinux && <p className="text-xs text-muted-foreground">Distro security backports may make some CVEs show as open when they are already patched.</p>}
             {(() => {
               const q = vulnSearch.trim().toLowerCase();
               const allV = vulns.filter((v) => !v.low_confidence);
@@ -429,8 +451,6 @@ const AssetDetail = () => {
               const fs = q ? scans.filter((x) => `${x.software_name} ${x.status} ${x.mapped_to || ""} ${x.reason || ""}`.toLowerCase().includes(q)) : scans;
               const counts = (st: ScanStatus) => scans.filter((x) => x.status === st).length;
               const last = scans.reduce<string | null>((m, x) => (!m || x.scanned_at > m ? x.scanned_at : m), null);
-              const waiting = counts("not_checked");
-              const review = scans.filter((x) => x.status === "not_mapped" && /needs review/i.test(x.reason || "")).length;
               return (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -449,19 +469,6 @@ const AssetDetail = () => {
                           <Badge variant={statusFilter === st ? "default" : "outline"} className="cursor-pointer">{SCAN_LABEL[st]}: {counts(st)}</Badge>
                         </button>
                       ))}
-                    </div>
-                  )}
-                  {(waiting > 0 || review > 0) && (
-                    <div className="flex gap-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm">
-                      <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-yellow-600" />
-                      <div>
-                        <p className="font-medium">CVE results for this asset are incomplete.</p>
-                        <p className="text-muted-foreground">
-                          {waiting > 0 && <>{waiting} program{waiting === 1 ? " is" : "s are"} still being looked up in the NVD CPE dictionary (usually within 5 to 15 minutes). </>}
-                          {review > 0 && <>{review} program{review === 1 ? " has" : "s have"} an unsure match and {review === 1 ? "isn't" : "aren't"} checked for CVEs until an admin confirms it in Admin Panel, Asset mappings. </>}
-                          Programs that aren't checked aren't counted, so a 0 here doesn't mean they're safe.
-                        </p>
-                      </div>
                     </div>
                   )}
                   {statusFilter && (
