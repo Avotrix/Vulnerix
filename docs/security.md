@@ -17,6 +17,19 @@ Built in:
 - The web app page is never cached; build files are cached and a missing file returns 404.
 - Supabase Studio is stopped unless you choose to keep it running.
 
+### Who can see Assets and Clients
+
+Assets and Clients list the PCs, software and client names of the whole installation. Only admins can see and change them. Tech Stack, Advisories and alert mails stay separate for each account.
+
+If everyone with an account on your server is on the same team, you can open the section to all of them. **Do not do this when several companies have accounts:** they would see each other's PCs. Run in the database:
+
+```sql
+INSERT INTO public.vulnerix_config (k, v) VALUES ('assets_open_to', 'all')
+ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();
+```
+
+To close it again: `DELETE FROM public.vulnerix_config WHERE k = 'assets_open_to';`
+
 ### Login by emailed code (optional)
 
 With this setting every login needs the password and a 6-digit code sent by email (valid 10 minutes). It is off by default.

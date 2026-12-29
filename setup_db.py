@@ -243,7 +243,7 @@ def main():
                             + [POST_SETUP_SQL]) if pending else []
     if fixes:
         print(f"[ERROR] {len(fixes)} database objects belong to another database user, so the update would stop halfway.")
-        print("        Nothing was changed. Make a backup, then run these lines as supabase_admin and start again:")
+        print("        No update was applied. Make a backup, then run these lines as supabase_admin and start again:")
         print("        docker exec -it supabase-db psql -U supabase_admin -d postgres\n")
         for stmt in fixes:
             print(f"  {stmt}")

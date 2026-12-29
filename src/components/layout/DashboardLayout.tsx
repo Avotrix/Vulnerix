@@ -95,7 +95,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { isAdminAuthenticated } = useAdmin();
+  const { isAdminAuthenticated, canUseAssets } = useAdmin();
   
   const [notifications, setNotifications] = useState<Advisory[]>([]);
   const [allNotificationIds, setAllNotificationIds] = useState<string[]>([]);
@@ -235,8 +235,10 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
     { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
     { icon: FileText, label: 'Advisories', path: '/advisories' },
     { icon: Package, label: 'Tech Stack', path: '/tech-stack' },
-    { icon: Monitor, label: 'Assets', path: '/assets' },
-    { icon: Building2, label: 'Clients', path: '/clients' },
+    ...(canUseAssets ? [
+      { icon: Monitor, label: 'Assets', path: '/assets' },
+      { icon: Building2, label: 'Clients', path: '/clients' },
+    ] : []),
     { icon: Phone, label: 'Contact', path: '/contact' },
   ];
 

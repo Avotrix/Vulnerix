@@ -10,7 +10,7 @@ The agent is built to run unnoticed on everyday machines. In our tests on a Wind
 
 ## Add a machine (asset)
 
-1. Install Vulnerix (see [Install](install.md)) and sign in.
+1. Install Vulnerix (see [Install](install.md)) and sign in as an admin. Only admins see Assets and Clients, unless you open them to everyone (see [Security notes](security.md)).
 2. Open **Assets > Add Asset**, choose the client and the operating system.
 3. **Linux:** run the command shown in Add Asset on the machine. It downloads the agent from your Vulnerix server, checks it and starts it as a service.
    **macOS:** download the zip from Add Asset, unzip it on the Mac and run `sudo bash install.sh` in it.

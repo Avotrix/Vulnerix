@@ -5,6 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 interface AdminContextType {
   isAdminAuthenticated: boolean;
   isAdminLoading: boolean;
+  /** Assets and Clients: admins, or everyone when the server owner opened the section. The database enforces it. null = not known yet. */
+  canUseAssets: boolean | null;
   checkAdminStatus: () => Promise<boolean>;
 }
 
@@ -14,17 +16,22 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const { user, isAuthenticated } = useAuth();
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isAdminLoading, setIsAdminLoading] = useState(true);
+  const [canUseAssets, setCanUseAssets] = useState<boolean | null>(null);
 
   // Check admin status from database when user changes
   useEffect(() => {
     const checkAdmin = async () => {
       if (!user || !isAuthenticated) {
         setIsAdminAuthenticated(false);
+        setCanUseAssets(null);
         setIsAdminLoading(false);
         return;
       }
 
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: assets } = await (supabase as any).rpc('can_use_assets');
+        setCanUseAssets(assets === true);
         // Query the user_roles table to check if user is admin
         // Uses the is_admin() database function via RLS
         const { data, error } = await supabase
@@ -80,6 +87,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     <AdminContext.Provider value={{
       isAdminAuthenticated,
       isAdminLoading,
+      canUseAssets,
       checkAdminStatus
     }}>
       {children}
