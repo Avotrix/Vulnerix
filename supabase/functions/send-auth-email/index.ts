@@ -8,13 +8,11 @@
 // SEND_EMAIL_HOOK_SECRET. Unsigned or wrongly signed requests are rejected, so
 // nobody can use this endpoint to send mail from the support mailbox.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import nodemailer from "npm:nodemailer";
+import { brand, button, codeBox, deliver, hasGraph, p } from "./mail.ts";
 
 const enc = new TextEncoder();
 const b64d = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const b64e = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const maskEmail = (e: string) => (e && e.includes("@") ? e[0] + "***@" + e.split("@")[1] : "<none>");
@@ -49,65 +47,6 @@ async function verifySignature(raw: string, headers: Headers): Promise<boolean> 
   return false;
 }
 
-async function getGraphToken(): Promise<string> {
-  const tenantId = Deno.env.get("MS_TENANT_ID");
-  const clientId = Deno.env.get("MS_CLIENT_ID");
-  const clientSecret = Deno.env.get("MS_CLIENT_SECRET");
-  if (!tenantId || !clientId || !clientSecret) {
-    throw new Error("Microsoft Graph credentials (MS_TENANT_ID / MS_CLIENT_ID / MS_CLIENT_SECRET) are missing");
-  }
-  const res = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      scope: "https://graph.microsoft.com/.default",
-      grant_type: "client_credentials",
-    }).toString(),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.access_token) throw new Error(`Failed to get Graph token (${res.status})`);
-  return data.access_token as string;
-}
-
-async function sendViaGraph(fromEmail: string, to: string, subject: string, html: string): Promise<void> {
-  const token = await getGraphToken();
-  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(fromEmail)}/sendMail`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    // saveToSentItems=false: reset links must not be stored in the shared mailbox.
-    body: JSON.stringify({
-      message: { subject, body: { contentType: "HTML", content: html }, toRecipients: [{ emailAddress: { address: to } }] },
-      saveToSentItems: false,
-    }),
-  });
-  if (res.status !== 202) throw new Error(`Graph sendMail failed (${res.status})`);
-}
-
-function hasGraph(): boolean {
-  return !!(Deno.env.get("MS_TENANT_ID") && Deno.env.get("MS_CLIENT_ID") && Deno.env.get("MS_CLIENT_SECRET"));
-}
-
-async function sendViaSmtp(fromEmail: string, to: string, subject: string, html: string): Promise<void> {
-  const user = Deno.env.get("SMTP_USER");
-  const pass = Deno.env.get("SMTP_PASS");
-  if (!user || !pass) throw new Error("No mail provider configured: set MS_* (Graph) or SMTP_* (SMTP)");
-  const port = parseInt(Deno.env.get("SMTP_PORT") || "587");
-  const transporter = nodemailer.createTransport({
-    host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-    tls: Deno.env.get("SMTP_TLS_INSECURE") === "true" ? { rejectUnauthorized: false } : undefined,
-  });
-  await transporter.sendMail({ from: fromEmail, to, subject, html });
-}
-
-function wrap(title: string, bodyHtml: string): string {
-  return `<h2>${esc(title)}</h2>${bodyHtml}`;
-}
-
 function build(payload: any): { to: string; subject: string; html: string; linkPath: string } {
   const user = payload?.user || {};
   const d = payload?.email_data || {};
@@ -122,25 +61,24 @@ function build(payload: any): { to: string; subject: string; html: string; linkP
   u.searchParams.set("token", d.token_hash || "");
   u.searchParams.set("type", type);
   u.searchParams.set("redirect_to", d.redirect_to || d.site_url || "");
-  const link = esc(u.toString());
-  const code = esc(d.token);
+  const link = u.toString();
+  const code = d.token;
   const to = user.email as string;
   if (!to) throw new Error("payload has no user.email");
-  const codeLine = ""; // reset and magic link mails carry the link only
   switch (type) {
     case "recovery":
-      return { to, subject: "Reset Your Password", linkPath: u.pathname, html: wrap("Reset password", `<p>Follow this link to reset the password for your user:</p><p><a href="${link}">Reset password</a></p>${codeLine}`) };
+      return { to, subject: "Reset your Vulnerix password", linkPath: u.pathname, html: brand("Reset your password", p("We received a request to reset the password of your Vulnerix account.") + button(link, "Reset password") + p("If you did not ask for this, ignore this email. Your password stays the same.")) };
     case "signup":
-      return { to, subject: "Your Vulnerix verification code", linkPath: "", html: wrap("Verify your email", `<p>Your Vulnerix verification code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px;">${code}</p><p>It is valid for 10 minutes. If you did not sign up for Vulnerix, ignore this email.</p>`) };
+      return { to, subject: "Your Vulnerix verification code", linkPath: "", html: brand("Verify your email", p("Your Vulnerix verification code is:") + codeBox(code) + p("It is valid for 10 minutes. If you did not sign up for Vulnerix, ignore this email.")) };
     case "invite":
-      return { to, subject: "You have been invited", linkPath: u.pathname, html: wrap("You have been invited", `<p>You have been invited to create a user. Follow this link to accept the invite:</p><p><a href="${link}">Accept the invite</a></p>`) };
+      return { to, subject: "You have been invited to Vulnerix", linkPath: u.pathname, html: brand("You have been invited", p("You have been invited to create a Vulnerix account.") + button(link, "Accept the invite")) };
     case "magiclink":
       if ((Deno.env.get("LOGIN_EMAIL_CODE") || "").trim().toLowerCase() === "true") {
-        return { to, subject: "Your Vulnerix login code", linkPath: "", html: wrap("Login code", `<p>Your Vulnerix login code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px;">${code}</p><p>It is valid for 10 minutes. If you did not try to log in, change your password.</p>`) };
+        return { to, subject: "Your Vulnerix login code", linkPath: "", html: brand("Your login code", p("Your Vulnerix login code is:") + codeBox(code) + p("It is valid for 10 minutes. If you did not try to log in, change your password.")) };
       }
-      return { to, subject: "Your Magic Link", linkPath: u.pathname, html: wrap("Magic Link", `<p>Follow this link to log in:</p><p><a href="${link}">Log In</a></p>${codeLine}`) };
+      return { to, subject: "Your Vulnerix login link", linkPath: u.pathname, html: brand("Log in to Vulnerix", p("Use this button to log in to your Vulnerix account.") + button(link, "Log in") + p("If you did not ask for this, ignore this email.")) };
     case "reauthentication":
-      return { to, subject: "Confirm reauthentication", linkPath: "", html: wrap("Confirm reauthentication", `<p>Enter the code: ${code}</p>`) };
+      return { to, subject: "Your Vulnerix confirmation code", linkPath: "", html: brand("Confirm it is you", p("Enter this code in Vulnerix to continue:") + codeBox(code)) };
     default:
       // email_change and any future type: refuse instead of sending a wrong link.
       throw new Error(`unsupported email_action_type: ${type}`);
@@ -163,9 +101,7 @@ serve(async (req) => {
     if (req.headers.get("x-dry-run")) {
       return json(200, { dry_run: true, provider: hasGraph() ? "microsoft-graph" : "smtp", from_domain: fromEmail.split("@")[1], to: maskEmail(m.to), subject: m.subject, link_path: m.linkPath });
     }
-    const provider = hasGraph() ? "microsoft-graph" : "smtp";
-    if (provider === "microsoft-graph") await sendViaGraph(fromEmail, m.to, m.subject, m.html);
-    else await sendViaSmtp(fromEmail, m.to, m.subject, m.html);
+    const provider = await deliver(fromEmail, [m.to], m.subject, m.html, false);
     console.log(`[send-auth-email] sent type=${payload?.email_data?.email_action_type} to=${maskEmail(m.to)} via ${provider}`);
     return json(200, {});
   } catch (e) {

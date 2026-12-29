@@ -12,6 +12,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
     from: (table: string) => {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq"]) q[m] = () => q;
+      for (const m of ["delete", "update"]) q[m] = (v?: unknown) => ({ eq: async (_: string, id: string) => { alerts.push([m, id, v]); } });
       q.maybeSingle = async () => ({ data: table === "user_roles" && isAdmin ? { role: "admin" } : null });
       q.gte = async () => ({ count: bypassesToday, error: null });
       return q;
@@ -21,16 +22,19 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
 }));
 
 const calls: string[] = [];
+const alerts: unknown[][] = [];
+const TOKEN = `h.${btoa(JSON.stringify({ session_id: "sess1" }))}.s`;
 async function login(opts: { enabled?: string; passwordOk?: boolean; otpStatus?: number } = {}) {
   const { enabled = "true", passwordOk = true, otpStatus = 200 } = opts;
   calls.length = 0;
+  alerts.length = 0;
   const env: Record<string, string> = { LOGIN_EMAIL_CODE: enabled, SITE_URL: "https://app.test", SUPABASE_URL: "http://kong:8000" };
   vi.stubGlobal("Deno", { env: { get: (k: string) => env[k] } });
   vi.stubGlobal("fetch", async (url: string) => {
     calls.push(url.replace("http://kong:8000/auth/v1", ""));
     if (url.includes("/token")) {
       return passwordOk
-        ? Response.json({ access_token: "at", refresh_token: "rt", user: { id: "u1" } })
+        ? Response.json({ access_token: TOKEN, refresh_token: "rt", user: { id: "u1" } })
         : Response.json({ msg: "Invalid login credentials" }, { status: 400 });
     }
     if (url.includes("/otp")) return Response.json(otpStatus === 200 ? {} : { msg: "hook failed" }, { status: otpStatus });
@@ -38,7 +42,7 @@ async function login(opts: { enabled?: string; passwordOk?: boolean; otpStatus?:
   });
   vi.resetModules();
   await import("../supabase/functions/login-otp/index.ts");
-  const res = await handler(new Request("http://x/", { method: "POST", headers: { origin: "https://evil.test" }, body: JSON.stringify({ email: "A@b.test", password: "pw" }) }));
+  const res = await handler(new Request("http://x/", { method: "POST", headers: { origin: "https://evil.test", "user-agent": "Browser/1", "x-forwarded-for": "49.36.1.2, 10.0.0.1" }, body: JSON.stringify({ email: "A@b.test", password: "pw" }) }));
   return { body: await res.json(), origin: res.headers.get("access-control-allow-origin") };
 }
 
@@ -48,6 +52,7 @@ it("mails a code, drops the password session and returns no token", async () => 
   const r = await login();
   expect(r.body).toEqual({ otp: true });
   expect(calls).toEqual(["/token?grant_type=password", "/otp", "/logout?scope=local"]);
+  expect(alerts).toEqual([["delete", "sess1", undefined]]); // no sign-in alert for the password check
   expect(r.origin).toBe("https://app.test");
 });
 it("sends no code for a wrong password", async () => {
@@ -61,7 +66,8 @@ it("does nothing when the setting is off", async () => {
 it("lets only an admin in while mail is down, twice a day, and only when it is recorded", async () => {
   expect((await login({ otpStatus: 500 })).body.session).toBeUndefined();
   isAdmin = true;
-  expect((await login({ otpStatus: 500 })).body.session).toEqual({ access_token: "at", refresh_token: "rt" });
+  expect((await login({ otpStatus: 500 })).body.session).toEqual({ access_token: TOKEN, refresh_token: "rt" });
+  expect(alerts).toEqual([["update", "sess1", { user_agent: "Browser/1", ip: "49.36.1.2" }]]);
   expect((await login({ otpStatus: 429 })).body.session).toBeUndefined();
   bypassesToday = 2;
   expect((await login({ otpStatus: 500 })).body.session).toBeUndefined();

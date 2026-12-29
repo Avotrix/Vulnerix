@@ -36,7 +36,15 @@ function authHeaders(extra: Record<string, string> = {}) {
   return { apikey: ANON, "Content-Type": "application/json", ...extra };
 }
 
-async function logout(accessToken: string) {
+// The sign-in that the database recorded for the password check (session_id is a claim of the access token).
+function sessionId(accessToken: string): string {
+  try { return JSON.parse(atob(accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || ""; } catch { return ""; }
+}
+
+// Ends the session of the password check. Nobody signed in with it, so it gets no sign-in alert mail either.
+async function logout(service: any, accessToken: string) {
+  const sid = sessionId(accessToken);
+  if (sid) await service.from("login_alerts").delete().eq("session_id", sid);
   try {
     await fetch(`${AUTH}/logout?scope=local`, { method: "POST", headers: authHeaders({ Authorization: `Bearer ${accessToken}` }) });
   } catch (_) { /* best effort */ }
@@ -74,19 +82,20 @@ serve(async (req) => {
     return json(200, { error: msg });
   }
 
+  const service = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE, { auth: { persistSession: false } });
+
   // 2. Mail the one-time code (Auth calls the send-auth-email hook).
   const or = await fetch(`${AUTH}/otp`, {
     method: "POST", headers: authHeaders(), body: JSON.stringify({ email, create_user: false }),
   });
   if (or.ok) {
-    await logout(pj.access_token);
+    await logout(service, pj.access_token);
     return json(200, { otp: true });
   }
   const oj: any = await or.json().catch(() => ({}));
   const oMsg = String(oj?.error_description || oj?.msg || oj?.message || `status ${or.status}`);
 
   // 3. Mail failed. Emergency login for admins only, max BYPASS_PER_DAY per IST day.
-  const service = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE, { auth: { persistSession: false } });
   if (or.status >= 500 && pj?.user?.id) {
     const { data: role } = await service.from("user_roles").select("role").eq("user_id", pj.user.id).eq("role", "admin").maybeSingle();
     if (role) {
@@ -101,13 +110,18 @@ serve(async (req) => {
         });
         // The daily limit counts these records, so no record means no emergency login.
         if (!logErr) {
+          // The password check came from this function; the alert must show the person's own browser and address.
+          const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+          await service.from("login_alerts").update({
+            user_agent: (req.headers.get("user-agent") || "").slice(0, 500), ip: /^[0-9a-f.:]+$/i.test(ip) ? ip : null,
+          }).eq("session_id", sessionId(pj.access_token));
           console.log(`[login-otp] admin login without code for ${maskEmail(email)} (${used}/${BYPASS_PER_DAY})`);
           return json(200, { session: { access_token: pj.access_token, refresh_token: pj.refresh_token }, bypass: true });
         }
       }
     }
   }
-  await logout(pj.access_token);
+  await logout(service, pj.access_token);
   await service.rpc("log_system_event", {
     p_source: "login-otp", p_status: "ERROR", p_email: email, p_summary: "login code could not be sent", p_detail: oMsg,
   });

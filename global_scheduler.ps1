@@ -38,6 +38,12 @@ try {
         -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
 } catch { Write-Output "$(& $Stamp) global_scheduler[cpe]: could not start cpe_worker.py: $($_.Exception.Message)" }
 
+# ---- Places for the sign-in alert mails: loads the free DB-IP file once a month (ip_locations.py), in the background.
+try {
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy ip_locations.py >> logs\ip_locations.log 2>&1" `
+        -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
+} catch { Write-Output "$(& $Stamp) global_scheduler[places]: could not start ip_locations.py: $($_.Exception.Message)" }
+
 $Srk = (docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>$null | Out-String).Trim()
 
 # ---- Telemetry: anonymous usage ping, at most once a day.
@@ -75,6 +81,8 @@ if (($CsNow - $CsLast) -ge 86400) {
 # ---- Job 1: digest
 if ($Srk) {
     Write-Output "$(& $Stamp) global_scheduler[digest]: $(Post 'send-notifications' @{ trigger = 'scheduled' } $Srk)"
+    # Sign-in alert mails that were not sent right after the sign-in.
+    Write-Output "$(& $Stamp) global_scheduler[login-alert]: $(Post 'login-alert' @{} $Srk)"
 } else {
     Write-Output "$(& $Stamp) global_scheduler[digest]: no service role key (is Docker running?), skipped"
 }
