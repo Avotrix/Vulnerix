@@ -25,6 +25,7 @@ import { Advisory } from "@/lib/mockData";
 import { SeverityBadge } from "@/components/ui/severity-badge";
 import vulnerixLogo from "@/assets/vulnerix-logo.png";
 import { supabase } from "@/integrations/supabase/client";
+import { APP_VERSION } from '@/lib/version';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -422,6 +423,9 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         >
           {children}
         </motion.div>
+        <footer className="container mx-auto px-6 pb-6 text-center text-xs text-muted-foreground">
+          Vulnerix v{APP_VERSION}
+        </footer>
       </main>
     </div>
   );
