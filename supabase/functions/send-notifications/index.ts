@@ -82,7 +82,9 @@ async function sendViaGraph(opts: {
 // fails (or is not configured) and SMTP_* is set, SMTP is tried. Failures are
 // written to admin_audit_logs (System Logs) through log_system_event.
 function smtpConfigured(): boolean {
-  return !!(Deno.env.get("SMTP_USER") && Deno.env.get("SMTP_PASS"));
+  // configure_mail.py writes "unused-graph-mode" when only Microsoft Graph is set up: there is no SMTP to fall back to.
+  const pass = Deno.env.get("SMTP_PASS");
+  return !!(Deno.env.get("SMTP_USER") && pass && pass !== "unused-graph-mode");
 }
 async function smtpSend(fromEmail: string, to: string[], subject: string, html: string,
   attachment?: { filename: string; contentBytes: string; contentType: string }): Promise<void> {
@@ -165,6 +167,7 @@ interface ResultRow {
   description: string | null;
   cvss_score: number | null;
   last_modified: string | null;
+  created_at: string | null;
   reference_url: string | null;
 }
 
@@ -598,7 +601,7 @@ async function processUser(
   console.log(`[processUser] fetching results...`);
   const { data: results } = await service
     .from("tech_stack_results")
-    .select("id, vendor, product_name, version, org_name, email_id, cve_match, severity_cve, cert_in, severity_cert_in, description, cvss_score, last_modified, reference_url")
+    .select("id, vendor, product_name, version, org_name, email_id, cve_match, severity_cve, cert_in, severity_cert_in, description, cvss_score, last_modified, created_at, reference_url")
     .eq("email_id", userEmail)
     .eq("org_name", orgName);
 
@@ -618,9 +621,8 @@ async function processUser(
     console.log(`[processUser] applying ${RECENT_DAYS}-day recency filter...`);
     const cutoff = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
     recent = rows.filter((r) => {
-      if (!r.last_modified) return false;
-      const t = new Date(r.last_modified).getTime();
-      return !isNaN(t) && t >= cutoff;
+      // Changed at the source, or newly matched for this product (for example after a new product was added).
+      return [r.last_modified, r.created_at].some((d) => !!d && new Date(d).getTime() >= cutoff);
     });
     console.log(`[processUser] ${recent.length} advisories within ${RECENT_DAYS} days`);
     // NOTE: do NOT return early when recent.length === 0.
@@ -731,8 +733,10 @@ async function processUser(
       console.log(`[processUser] all-clear email sent for ${orgName}`);
     } catch (clearErr: any) {
       console.error(`[processUser] all-clear send error:`, clearErr.message);
+      // Do not record it as sent, so the next run tries again.
+      return { sent: 0, recipients: clearRecipients.length, skipped: "all-clear send failed" };
     }
-    // Record sentinel so we don't re-send today.
+    // Record sentinel (only after a successful send) so we don't re-send today.
     await service.from("sent_notifications").upsert([{
       email_id: userEmail,
       org_name: orgName,
