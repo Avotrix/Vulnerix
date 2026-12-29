@@ -299,9 +299,9 @@ const Advisories = () => {
             />
           </div>
           
-          <div className="flex gap-3">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3">
             <Select value={severityFilter} onValueChange={(v) => { setSeverityFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full sm:w-36">
                 <Filter className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Severity" />
               </SelectTrigger>
@@ -315,7 +315,7 @@ const Advisories = () => {
             </Select>
 
             <Select value={vendorFilter} onValueChange={(v) => { setVendorFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-full sm:w-40">
                 <SelectValue placeholder="Vendor" />
               </SelectTrigger>
               <SelectContent>
@@ -326,7 +326,7 @@ const Advisories = () => {
               </SelectContent>
             </Select>
 	    <Select value={dateFilter} onValueChange={(v) => { setDateFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full sm:w-36">
                 <SelectValue placeholder="Date" />
               </SelectTrigger>
               <SelectContent>
@@ -345,7 +345,7 @@ const Advisories = () => {
                 placeholder="Days"
                 value={customDays}
                 onChange={(e) => { setCustomDays(e.target.value); setCurrentPage(1); }}
-                className="w-24"
+                className="w-full sm:w-24"
               />
             )}
           </div>
@@ -369,9 +369,9 @@ const Advisories = () => {
                 'bg-severity-low'
               }`} />
               
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <div className="flex flex-col lg:flex-row lg:items-start gap-4">
-                  <div className="flex-1 space-y-4">
+                  <div className="flex-1 min-w-0 space-y-4 break-words">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="font-mono text-lg font-bold text-foreground">
                         {advisory.cve_id}
@@ -568,7 +568,7 @@ const Advisories = () => {
         </AnimatePresence>
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between pt-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 pt-4">
             <p className="text-sm text-muted-foreground">
               Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to{' '}
               {Math.min(currentPage * ITEMS_PER_PAGE, filteredAdvisories.length)} of{' '}
@@ -576,9 +576,9 @@ const Advisories = () => {
             </p>
             
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+              <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="Previous page">
                 <ChevronLeft className="h-4 w-4" />
-                Previous
+                <span className="hidden sm:inline">Previous</span>
               </Button>
               
               <div className="flex items-center gap-1">
@@ -602,8 +602,8 @@ const Advisories = () => {
                 })}
               </div>
               
-              <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                Next
+              <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="Next page">
+                <span className="hidden sm:inline">Next</span>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

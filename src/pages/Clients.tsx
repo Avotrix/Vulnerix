@@ -130,10 +130,10 @@ const Clients = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Client</TableHead>
-                  <TableHead>Plan</TableHead>
+                  <TableHead className="hidden md:table-cell">Plan</TableHead>
                   <TableHead>Assets</TableHead>
-                  <TableHead>Online</TableHead>
-                  <TableHead className="text-right">Agent deployment</TableHead>
+                  <TableHead className="hidden md:table-cell">Online</TableHead>
+                  <TableHead className="text-right"><span className="sr-only md:not-sr-only">Agent deployment</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -141,8 +141,13 @@ const Clients = () => {
                   const s = stats(t.id);
                   return (
                     <TableRow key={t.id}>
-                      <TableCell className="font-medium flex items-center gap-2"><Building2 className="h-4 w-4 text-muted-foreground" />{t.name}</TableCell>
-                      <TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />{t.name}</div>
+                        <div className="md:hidden mt-1 text-xs font-normal text-muted-foreground">
+                          {planById(plans[t.id]?.plan).name} plan · {s.online} online
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <div className="flex items-center gap-2">
                           <Badge variant="outline">{planById(plans[t.id]?.plan).name}</Badge>
                           {plans[t.id]?.plan !== "advance" && (
@@ -150,11 +155,11 @@ const Clients = () => {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{s.total}{plans[t.id] ? ` / ${plans[t.id].asset_limit}` : ""}</TableCell>
-                      <TableCell>{s.online}</TableCell>
+                      <TableCell className="whitespace-nowrap">{s.total}{plans[t.id] ? ` / ${plans[t.id].asset_limit}` : ""}</TableCell>
+                      <TableCell className="hidden md:table-cell">{s.online}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="outline" size="sm" onClick={() => openDeploy(t)}>
-                          <Key className="h-4 w-4 mr-2" /> Agent deployment
+                        <Button variant="outline" size="sm" onClick={() => openDeploy(t)} aria-label={`Agent deployment for ${t.name}`}>
+                          <Key className="h-4 w-4 md:mr-2" /> <span className="md:hidden">Deploy</span><span className="hidden md:inline">Agent deployment</span>
                         </Button>
                       </TableCell>
                     </TableRow>

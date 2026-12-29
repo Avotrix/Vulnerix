@@ -224,10 +224,10 @@ const AssetDetail = () => {
     <DashboardLayout>
       <div className="space-y-6">
         <Link to="/assets" className="text-sm text-accent flex items-center gap-1"><ArrowLeft className="h-4 w-4" /> Back to Assets</Link>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-3">
-              {a.hostname || a.id}
+            <h1 className="text-3xl font-display font-bold text-foreground flex flex-wrap items-center gap-3">
+              <span className="[overflow-wrap:anywhere]">{a.hostname || a.id}</span>
               {a.status === "retired" ? (
                 <Badge variant="secondary">Retired</Badge>
               ) : (
@@ -251,7 +251,7 @@ const AssetDetail = () => {
             </div>
           </div>
           {a.status === "active" && (
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button variant="outline" onClick={refresh} disabled={busy}>
                 <RefreshCw className="h-4 w-4 mr-2" /> Refresh inventory now
               </Button>

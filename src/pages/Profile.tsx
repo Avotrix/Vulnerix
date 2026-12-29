@@ -165,12 +165,12 @@ const Profile = () => {
           {/* Avatar Section */}
           <div className="p-6 border-b border-border bg-muted/30">
             <div className="flex items-center gap-4">
-              <div className="h-20 w-20 rounded-full bg-accent/10 flex items-center justify-center">
-                <User className="h-10 w-10 text-accent" />
+              <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-full bg-accent/10 flex items-center justify-center">
+                <User className="h-8 w-8 sm:h-10 sm:w-10 text-accent" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-xl font-semibold text-foreground">{profile.name || 'Your Name'}</h2>
-                <p className="text-muted-foreground">{profile.email || 'your@email.com'}</p>
+                <p className="text-muted-foreground break-words">{profile.email || 'your@email.com'}</p>
               </div>
             </div>
           </div>
