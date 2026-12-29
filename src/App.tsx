@@ -78,6 +78,19 @@ const AdminProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+// Assets and Clients: for admins, unless the server owner opened them to every account.
+const AssetsRoute = ({ children }: { children: React.ReactNode }) => {
+  const { canUseAssets } = useAdmin();
+  if (canUseAssets === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+      </div>
+    );
+  }
+  return canUseAssets ? <>{children}</> : <Navigate to="/dashboard" replace />;
+};
+
 const AppRoutes = () => {
   const { isAuthenticated } = useAuth();
   
@@ -117,7 +130,7 @@ const AppRoutes = () => {
         path="/assets" 
         element={
           <ProtectedRoute>
-            <Assets />
+            <AssetsRoute><Assets /></AssetsRoute>
           </ProtectedRoute>
         } 
       />
@@ -125,7 +138,7 @@ const AppRoutes = () => {
         path="/assets/:agentId" 
         element={
           <ProtectedRoute>
-            <AssetDetail />
+            <AssetsRoute><AssetDetail /></AssetsRoute>
           </ProtectedRoute>
         } 
       />
@@ -133,7 +146,7 @@ const AppRoutes = () => {
         path="/clients" 
         element={
           <ProtectedRoute>
-            <Clients />
+            <AssetsRoute><Clients /></AssetsRoute>
           </ProtectedRoute>
         } 
       />
