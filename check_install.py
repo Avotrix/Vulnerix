@@ -102,6 +102,10 @@ def main():
     smtp = sb.get("SMTP_HOST") not in ("", "supabase-mail") and not vx.placeholder(sb.get("SMTP_USER", ""))
     check("mail configured", graph or smtp, "Microsoft Graph" if graph else "SMTP", "mail is off: run configure_mail.py", warn_only=True)
 
+    if sb.get("LOGIN_ALERTS", "").strip().lower() != "false":
+        check("sign-ins are recorded for the alert mails", q("select count(*) from pg_trigger where tgname='vx_record_login_trg';") == "1", "",
+              "the trigger on auth.sessions is missing, so no sign-in alerts are sent: see the output of setup_db.py", warn_only=True)
+
     if vx.login_email_code(sb):
         check("login codes can be mailed", vx.mail_configured(sb) and sb.get("GOTRUE_HOOK_SEND_EMAIL_ENABLED", "").lower() == "true", "",
               "LOGIN_EMAIL_CODE=true but mail is off, so nobody can log in: run configure_mail.py")

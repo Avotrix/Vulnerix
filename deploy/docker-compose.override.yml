@@ -38,6 +38,7 @@ services:
       SMTP_USER: ${SMTP_USER}
       SMTP_PASS: ${SMTP_PASS}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-${SMTP_ADMIN_EMAIL}}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-}
       SMTP_TLS_INSECURE: ${SMTP_TLS_INSECURE:-false}
       CONTACT_TO: ${CONTACT_TO:-}
       MS_TENANT_ID: ${MS_TENANT_ID:-}
@@ -46,14 +47,15 @@ services:
       SEND_EMAIL_HOOK_SECRET: ${SEND_EMAIL_HOOK_SECRET:-}
       # true = every login also needs a 6-digit code sent by email (docs/security.md).
       LOGIN_EMAIL_CODE: ${LOGIN_EMAIL_CODE:-false}
+      # An email to the account owner at every sign-in; false = off (docs/security.md).
+      LOGIN_ALERTS: ${LOGIN_ALERTS:-true}
       # Read by install-info (Admin > Settings support reference). Not secrets.
       VULNERIX_INSTALL_ID: ${VULNERIX_INSTALL_ID:-}
       VULNERIX_VERSION: ${VULNERIX_VERSION:-}
       VULNERIX_INSTALL_DATE: ${VULNERIX_INSTALL_DATE:-}
 
-  # Password reset / signup mail. configure_mail.py sets GOTRUE_HOOK_SEND_EMAIL_ENABLED=true when
-  # Microsoft Graph is chosen: GoTrue then hands every auth mail to the send-auth-email function.
-  # Otherwise it stays false and GoTrue sends through SMTP_* itself.
+  # Codes, password reset and signup mail. With mail set up, install.py and configure_mail.py set
+  # GOTRUE_HOOK_SEND_EMAIL_ENABLED=true: GoTrue then hands every auth mail to the send-auth-email function.
   auth:
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -392,6 +392,8 @@ def supabase_env(s):
     mail_ready = vx.mail_configured(env) or (s["mail_now"] and s["mail_on"])
     upd["ENABLE_EMAIL_AUTOCONFIRM"] = "false"
     upd["DISABLE_SIGNUP"] = "false" if mail_ready else "true"
+    if mail_ready:  # login codes, signup and reset mails always come from Vulnerix (send-auth-email), in its own look
+        upd["GOTRUE_HOOK_SEND_EMAIL_ENABLED"] = "true"
     if not env.get("SEND_EMAIL_HOOK_SECRET"):
         upd["SEND_EMAIL_HOOK_SECRET"] = vx.supabase_secrets()["SEND_EMAIL_HOOK_SECRET"]
     vx.write_env(vx.SB_ENV, upd)

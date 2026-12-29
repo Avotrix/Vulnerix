@@ -6,7 +6,7 @@
 //
 // Who may receive mail:
 //   body.kind = "contact" (contact form, demo request): only CONTACT_TO (default SMTP_FROM_EMAIL),
-//     without login, rate limited. The mail is rebuilt here as plain text: HTML removed,
+//     without login, rate limited. The mail is rebuilt here from the text only: HTML removed,
 //     links broken (hxxps://example[.]com), fixed subject, "sender not verified" notice.
 //     A filled hidden "website" field (honeypot) is dropped silently.
 //   body.kind = "advisory" + result_id ("Mail Me"): logged-in user only. The mail is built
@@ -14,7 +14,7 @@
 //   Anything else is refused.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import nodemailer from "npm:nodemailer";
+import { brand, button, deliver, details, esc, p } from "./mail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,53 +35,6 @@ function limited(key: string, max: number, windowMs: number): boolean {
   list.push(now);
   hits.set(key, list);
   return list.length > max;
-}
-
-function hasGraphCreds(): boolean {
-  return !!(Deno.env.get("MS_TENANT_ID") && Deno.env.get("MS_CLIENT_ID") && Deno.env.get("MS_CLIENT_SECRET"));
-}
-async function getGraphToken(): Promise<string> {
-  const res = await fetch(`https://login.microsoftonline.com/${Deno.env.get("MS_TENANT_ID")}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: Deno.env.get("MS_CLIENT_ID")!,
-      client_secret: Deno.env.get("MS_CLIENT_SECRET")!,
-      scope: "https://graph.microsoft.com/.default",
-      grant_type: "client_credentials",
-    }).toString(),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.access_token) throw new Error(`Failed to get Graph token (${res.status})`);
-  return data.access_token as string;
-}
-async function deliver(fromEmail: string, to: string[], subject: string, html: string, asText = false): Promise<string> {
-  if (hasGraphCreds()) {
-    const token = await getGraphToken();
-    const r = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(fromEmail)}/sendMail`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: { subject, body: { contentType: asText ? "Text" : "HTML", content: html }, toRecipients: to.map((address) => ({ emailAddress: { address } })) },
-        saveToSentItems: true,
-      }),
-    });
-    if (r.status !== 202) throw new Error(`Graph sendMail failed (${r.status})`);
-    return "microsoft-graph";
-  }
-  const smtpUser = Deno.env.get("SMTP_USER");
-  const smtpPass = Deno.env.get("SMTP_PASS");
-  if (!smtpUser || !smtpPass) throw new Error("No email provider configured: set MS_* (Graph) or SMTP_* (SMTP)");
-  const port = parseInt(Deno.env.get("SMTP_PORT") || "587");
-  const transporter = nodemailer.createTransport({
-    host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
-    port,
-    secure: port === 465,
-    auth: { user: smtpUser, pass: smtpPass },
-    tls: Deno.env.get("SMTP_TLS_INSECURE") === "true" ? { rejectUnauthorized: false } : undefined,
-  });
-  await transporter.sendMail(asText ? { from: fromEmail, to: to.join(","), subject, text: html } : { from: fromEmail, to: to.join(","), subject, html });
-  return "smtp";
 }
 
 // Website form text: drop all HTML, decode basic entities, break links so nothing is clickable.
@@ -126,8 +79,9 @@ serve(async (req) => {
       if (limited("contact:all", 30, 60 * 60_000)) return json(429, { error: "too many requests, try again later" });
       if (contactTo.length === 0) return json(500, { error: "CONTACT_TO is not set" });
       const kindLabel = /demo/i.test(subject) ? "Demo request" : "Contact message";
-      const text = "Sent from the Vulnerix website form. Sender is NOT verified. Links are disabled.\n\n" + formText(html);
-      const provider = await deliver(fromEmail, contactTo, `[Vulnerix website form] ${kindLabel}`, text, true);
+      const mail = brand(kindLabel, p("Sent from the Vulnerix website form. <strong>Sender is NOT verified.</strong> Links are disabled.") +
+        p(esc(formText(html)).replace(/\n/g, "<br>")));
+      const provider = await deliver(fromEmail, contactTo, `[Vulnerix website form] ${kindLabel}`, mail, true);
       console.log(`[send-email] contact mail sent via ${provider}`);
       return json(200, { success: true, provider });
     }
@@ -157,7 +111,6 @@ serve(async (req) => {
     if (requested.length === 0) requested = [user.email.toLowerCase()];
     requested = requested.slice(0, MAX_RECIPIENTS);
 
-    const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const cap = (s: unknown) => { const v = String(s ?? ""); return v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : ""; };
     const cveId = String(r.cve_match || "");
     const sev = cap(r.severity_cve || r.severity_cert_in) || "N/A";
@@ -167,26 +120,17 @@ serve(async (req) => {
     const ref = /^CVE-\d{4}-\d+$/i.test(cveId) ? `https://nvd.nist.gov/vuln/detail/${cveId}` : safeRef(r.reference_url);
     const desc = r.description || `${r.vendor || "Unknown"} ${r.product_name || "Product"} ${r.version || ""}`.trim();
     const title = cveId || String(r.cert_in || "Advisory");
-    const mailHtml = `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #dc2626;">&#9888; Vulnerability Advisory</h2>
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><td style="padding: 8px; font-weight: bold;">CVE ID</td><td style="padding: 8px;">${esc(cveId)}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Severity</td><td style="padding: 8px;">${esc(sev)}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">CVSS Score</td><td style="padding: 8px;">${esc(cvss || "N/A")}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Vendor / Product</td><td style="padding: 8px;">${esc(r.vendor || "Unknown")} / ${esc(r.product_name || "Unknown")}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">Version</td><td style="padding: 8px;">${esc(r.version || "N/A")}</td></tr>
-                <tr style="background: #f9fafb;"><td style="padding: 8px; font-weight: bold;">Attack Vector</td><td style="padding: 8px;">${esc(r.attack_vector || "N/A")}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">Date</td><td style="padding: 8px;">${esc(r.last_modified || r.created_at || "N/A")}</td></tr>
-              </table>
-              <h3>Description</h3>
-              <p style="color: #374151;">${esc(desc)}</p>
-              ${ref ? `<p><a href="${esc(ref)}" style="color: #2563eb;">View Full Reference &rarr;</a></p>` : ""}
-              <hr />
-              <p style="color: #6b7280; font-size: 12px;">Sent via Vulnerix Dashboard</p>
-            </div>
-          `;
-    const provider = await deliver(fromEmail, requested, `Vulnerability Alert: ${title}`, mailHtml);
+    const mailHtml = brand("Vulnerability advisory", details([
+      ["CVE ID", esc(cveId || "N/A")],
+      ...(r.cert_in ? [["CERT-In", esc(r.cert_in)] as [string, string]] : []),
+      ["Severity", esc(sev)],
+      ["CVSS score", esc(cvss || "N/A")],
+      ["Vendor / Product", `${esc(r.vendor || "Unknown")} / ${esc(r.product_name || "Unknown")}`],
+      ["Version", esc(r.version || "N/A")],
+      ["Attack vector", esc(r.attack_vector || "N/A")],
+      ["Date", esc(String(r.last_modified || r.created_at || "N/A").slice(0, 10))],
+    ]) + p(esc(desc)) + (ref ? button(ref, "View full reference") : ""), { sub: title });
+    const provider = await deliver(fromEmail, requested, `Vulnerix Alert: ${title}`, mailHtml, true);
     console.log(`[send-email] advisory mail sent via ${provider} to ${requested.length} recipient(s)`);
     return json(200, { success: true, provider });
   } catch (error) {

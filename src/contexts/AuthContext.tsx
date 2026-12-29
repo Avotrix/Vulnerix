@@ -5,6 +5,9 @@ import { supabase } from '@/integrations/supabase/client';
 // Set by install.py from LOGIN_EMAIL_CODE in the Supabase .env: every login then also needs a 6-digit code sent by email.
 const LOGIN_EMAIL_CODE = import.meta.env.VITE_LOGIN_EMAIL_CODE === 'true';
 
+// Mails the owner of the account about this sign-in. Not awaited: if it fails, the scheduler sends the mail within minutes.
+const announceSignIn = () => { supabase.functions.invoke('login-alert', { body: {} }).catch(() => undefined); };
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -101,7 +104,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (data?.session?.access_token && data?.session?.refresh_token) {
           // Emergency admin login while the mail service is down.
           const { error: sessionError } = await supabase.auth.setSession(data.session);
-          return sessionError ? { success: false, error: sessionError.message } : { success: true };
+          if (sessionError) return { success: false, error: sessionError.message };
+          announceSignIn();
+          return { success: true };
         }
         return { success: false, error: 'Login failed. Please try again.' };
       }
@@ -115,6 +120,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return { success: false, error: error.message };
       }
 
+      announceSignIn();
       return { success: true };
     } catch (error) {
       return { success: false, error: 'An unexpected error occurred' };
@@ -126,6 +132,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (error || !data.session) {
       return { success: false, error: 'The code is wrong or has expired. Request a new code.' };
     }
+    announceSignIn();
     return { success: true };
   };
 
@@ -180,6 +187,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (error || !data.user) {
       return { success: false, error: 'The code is wrong or has expired. Request a new code.' };
     }
+    announceSignIn();
     await supabase.from('user_settings').insert({
       email_id: email,
       org_name: organization,
