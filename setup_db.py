@@ -37,6 +37,43 @@ MIGRATIONS_DIR = HERE / "supabase" / "migrations"
 # them (upgrade from v2.0), "already exists" means "applied before".
 LEGACY_LAST = "20261012"
 
+# v2.0 and older kept no record of applied migrations. Running those files again is
+# not harmless: 20260520 empties tech_stack_results, 20260522 fails on the newer
+# match_nvd_cves, 20260523 brings back a stricter unique key and 20260916150000
+# overwrites the alert severities people chose. So each old file has a check that is
+# true when its change is already in the database; those files are recorded, not run.
+# 20260916130000 (replaces one function) and 20261013 and later are safe to re-run.
+_COLUMN = ("EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' "
+           "AND table_name='{}' AND column_name='{}')")
+_TABLE = "to_regclass('public.{}') IS NOT NULL"
+_FUNCTION = "EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='{}')"
+_CONSTRAINT = "EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.{}') AND conname='{}'{})"
+APPLIED_CHECKS = {
+    "20260301000000_full_schema.sql": _TABLE.format("tech_stack"),
+    "20260520000000_tech_stack_results_nvd.sql": _CONSTRAINT.format("tech_stack_results", "uq_tech_stack_results_match", ""),
+    "20260521000000_cert_in_cves.sql": _TABLE.format("cert_in_cves") + " AND " + _FUNCTION.format("match_cert_in_cves"),
+    "20260522000000_match_nvd_cves_rpc.sql": _TABLE.format("nvd_cves") + " AND " + _FUNCTION.format("match_nvd_cves"),
+    "20260523000000_unique_tech_stack.sql": _CONSTRAINT.format("tech_stack", "uq_tech_stack_entry", ""),
+    "20260524000000_cascade_delete_results.sql":
+        "EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('public.tech_stack') AND tgname='trg_delete_tech_stack_results')",
+    "20260525000000_demo_requests.sql": _TABLE.format("demo_requests"),
+    "20260526000000_check_user_exists.sql": _FUNCTION.format("check_user_exists"),
+    "20260527000000_contact_messages.sql": _TABLE.format("contact_messages"),
+    # the function must return cpe_matches; the column alone can come from nvd_fetcher.py
+    "20260528000000_nvd_version_ranges.sql": _COLUMN.format("nvd_cves", "cpe_matches") +
+        " AND EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace"
+        " AND proname='match_nvd_cves' AND 'cpe_matches' = ANY (proargnames))",
+    "20260916000000_tech_stack_org_identity.sql":
+        _CONSTRAINT.format("tech_stack", "uq_tech_stack_entry", " AND pg_get_constraintdef(oid) LIKE '%org_name%'"),
+    "20260916120000_admin_read_policies.sql":
+        "EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='tech_stack' AND policyname='Admins can view all tech stack')",
+    "20260916140000_system_metrics_rpc.sql": _FUNCTION.format("get_system_metrics"),
+    "20260916150000_notification_prefs.sql": _COLUMN.format("user_settings", "severities"),
+    "20260916160000_sent_notifications.sql": _TABLE.format("sent_notifications"),
+    "20260917_add_cron_schedule.sql": _COLUMN.format("user_settings", "cron_schedule_type"),
+    "20261007_ai_provider.sql": _TABLE.format("ai_provider_config"),
+}
+
 TRACKING_SQL = """
 CREATE TABLE IF NOT EXISTS public.vulnerix_schema_migrations (
     name text PRIMARY KEY,
@@ -92,6 +129,20 @@ def record(conn, name, note=None):
     with conn.cursor() as cur:
         cur.execute("INSERT INTO public.vulnerix_schema_migrations (name, note) VALUES (%s, %s) ON CONFLICT (name) DO NOTHING", (name, note))
     conn.commit()
+
+
+def already_in_database(conn, names):
+    """Of the given migration files, those whose change is in the database although no record
+    says so (see APPLIED_CHECKS). Checked before anything runs, so a new database has none."""
+    found = set()
+    with conn.cursor() as cur:
+        for name in names:
+            if name in APPLIED_CHECKS:
+                cur.execute("SELECT " + APPLIED_CHECKS[name])
+                if cur.fetchone()[0]:
+                    found.add(name)
+    conn.commit()
+    return found
 
 
 def run_file(conn, path):
@@ -158,15 +209,20 @@ def main():
     done = applied_set(conn)
     pending = [p for p in files if p.name not in done]
     print(f"[DB] {len(files)} migration files, {len(done)} already recorded, {len(pending)} to apply")
+    present = already_in_database(conn, [p.name for p in pending])
     if args.dry_run:
         for p in pending:
-            print(f"  pending: {p.name}")
+            print(f"  pending: {p.name}" + (" (already in the database: will be recorded, not run)" if p.name in present else ""))
         conn.close()
         print("[Setup] Dry run - nothing changed.")
         return
 
     ok = True
     for p in pending:
+        if p.name in present:
+            record(conn, p.name, "already in the database (made by an older version)")
+            print(f"  [SKIP] {p.name}: already in the database")
+            continue
         good, err = run_file(conn, p)
         if good:
             record(conn, p.name)
