@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MyEntitlements, plansApi } from "@/lib/plans";
+import { MyEntitlements, plansApi, SUPPORT_EMAIL } from "@/lib/plans";
 import { Mail, MessageSquare, Send, Phone, MapPin, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,6 +131,7 @@ const Contact = () => {
                 <Mail className="h-5 w-5 text-accent" />
               </div>
               <h3 className="font-semibold text-navy mb-1">Email</h3>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-accent hover:underline break-all">{SUPPORT_EMAIL}</a>
             </motion.div>
 
             <motion.div
@@ -143,7 +144,10 @@ const Contact = () => {
                 <Phone className="h-5 w-5 text-accent" />
               </div>
               <h3 className="font-semibold text-navy mb-1">Phone</h3>
-              <p className="text-sm text-muted-foreground">+1 (555) 123-4567</p>
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <p>India: <a href="tel:+919892444251" className="text-accent hover:underline whitespace-nowrap">+91 989 2444 251</a></p>
+                <p>USA: <a href="tel:+18135566568" className="text-accent hover:underline whitespace-nowrap">+1 813 556 6568</a></p>
+              </div>
             </motion.div>
 
             <motion.div
@@ -155,8 +159,11 @@ const Contact = () => {
               <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center mb-4">
                 <MapPin className="h-5 w-5 text-accent" />
               </div>
-              <h3 className="font-semibold text-navy mb-1">Office</h3>
-              <p className="text-sm text-muted-foreground">123 Security St, Tech City</p>
+              <h3 className="font-semibold text-navy mb-1">Offices</h3>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p><span className="font-medium text-foreground">Navi Mumbai, India</span><br />Q2 AWFIS, Aurum Q Parc, Ghansoli, Navi Mumbai 400710</p>
+                <p><span className="font-medium text-foreground">Wyoming, USA</span><br />1309 Coffeen Avenue STE 1200, Sheridan, Wyoming 82801</p>
+              </div>
             </motion.div>
           </div>
 
