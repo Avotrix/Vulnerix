@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Version in the web app:** the version you are running is shown at the bottom of every page after you sign in.
 - **Fixed: CVE matching stopped for some products, for example Apache Tomcat.** It happened when two CERT-In advisories listed the same CVE, or when one account had the same product under two organisations. The CVE is now saved once, with the newest advisory.
 
 ## v3.2.1 (December 2026)
