@@ -13,18 +13,32 @@ WIPES_RESULTS = "20260520000000_tech_stack_results_nvd.sql"
 
 
 class UpgradeWithoutRecord(unittest.TestCase):
-    def run_main(self, present, done=()):
+    def run_main(self, present, done=(), fixes=()):
         ran, recorded = [], []
         with mock.patch.object(sys, "argv", ["setup_db.py"]), \
              mock.patch.object(setup_db, "connect"), mock.patch.object(setup_db, "admin_step"), \
              mock.patch.object(setup_db, "applied_set", return_value=set(done)), \
              mock.patch.object(setup_db, "already_in_database", side_effect=lambda c, names: set(present) & set(names)), \
+             mock.patch.object(setup_db, "ownership_fixes", return_value=list(fixes)), \
              mock.patch.object(setup_db, "run_file", side_effect=lambda c, p: (ran.append(p.name) or (True, None))), \
              mock.patch.object(setup_db, "run_sql", return_value=(True, None)), \
              mock.patch.object(setup_db, "record", side_effect=lambda c, name, note=None: recorded.append(name)), \
              mock.patch("builtins.print"):
-            setup_db.main()
+            if fixes:
+                with self.assertRaises(SystemExit):
+                    setup_db.main()
+            else:
+                setup_db.main()
         return ran, recorded
+
+    def test_objects_of_another_owner_stop_the_run_before_any_change(self):
+        ran, recorded = self.run_main(setup_db.APPLIED_CHECKS, fixes=["ALTER TABLE public.x OWNER TO postgres;"])
+        self.assertEqual((ran, recorded), ([], []))
+
+    def test_only_objects_that_the_update_touches_are_reported(self):
+        conn = mock.MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [("mine", "A"), ("other_app", "B")]
+        self.assertEqual(setup_db.ownership_fixes(conn, ["CREATE OR REPLACE FUNCTION public.mine() ..."]), ["A"])
 
     def test_changes_already_in_the_database_are_recorded_and_not_run(self):
         ran, recorded = self.run_main(setup_db.APPLIED_CHECKS)

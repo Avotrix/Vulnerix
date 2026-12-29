@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Safer upgrades:** if some database objects belong to another database user, the installer now stops before it changes anything and shows how to fix it. Before, the update stopped halfway.
 - **Login by emailed code (optional):** with `LOGIN_EMAIL_CODE=true` every login also needs a 6-digit code sent by email. Off by default. It needs a reverse proxy rule, see docs/security.md.
 - **Tech Stack export:** a new Export button downloads your full tech stack as CSV or Excel, in the same columns as the upload template.
 - **Alert mails:** advisories that are newly matched to your products now count as new, even if the CVE itself is older than 7 days. A failed "all clear" mail is tried again on the next run.

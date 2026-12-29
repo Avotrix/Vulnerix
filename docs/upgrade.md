@@ -33,4 +33,5 @@ Check Python next. v3.1.0 needs Python 3.10 or newer (earlier versions ran on Py
 3. If you added a `db` port mapping to the Supabase `docker-compose.yml` by hand, remove it (the bundled `docker-compose.override.yml` publishes the database on `127.0.0.1:5433`).
 4. Run the installer. It keeps your existing Supabase keys and `.env` values, applies the new database migrations (changes that are already in the database are recorded and skipped) and redeploys the functions.
 5. Use v3.2.1 or newer for this upgrade. With v3.2.0 and earlier packages, the installer emptied the CVE match results of a v2.0 database and then stopped.
-6. If your Supabase `.env` still has the public demo keys (`iss=supabase-demo`), the installer stops: those keys let anyone take over the database. Rotate them first.
+6. If the installer says that database objects belong to another database user, nothing was changed yet. Make a backup, run the lines it shows, then run the installer again.
+7. If your Supabase `.env` still has the public demo keys (`iss=supabase-demo`), the installer stops: those keys let anyone take over the database. Rotate them first.

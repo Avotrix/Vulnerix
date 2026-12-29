@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -94,6 +95,23 @@ GRANT EXECUTE ON FUNCTION public.match_cert_in_cves(text, text, integer) TO auth
 """
 
 
+# Tables, views, sequences and functions in public that belong to a role this connection cannot act as
+# (made by hand as supabase_admin, for example). Objects that belong to an extension are left out.
+NOT_OWNED_SQL = """
+SELECT c.relname, format('ALTER TABLE public.%I OWNER TO %I;', c.relname, current_user)
+FROM pg_class c
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+  AND NOT pg_has_role(c.relowner, 'USAGE')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('e', 'a', 'i'))
+UNION ALL
+SELECT p.proname, format('ALTER ROUTINE public.%I(%s) OWNER TO %I;', p.proname, pg_get_function_identity_arguments(p.oid), current_user)
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace AND NOT pg_has_role(p.proowner, 'USAGE')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+ORDER BY 1, 2
+"""
+
+
 def env(name, default=""):
     return (os.getenv(name) or default).strip()
 
@@ -143,6 +161,17 @@ def already_in_database(conn, names):
                     found.add(name)
     conn.commit()
     return found
+
+
+def ownership_fixes(conn, sql_texts):
+    """ALTER statements for objects that the given SQL changes but this role does not own. Postgres would
+    refuse those changes partway through, after earlier files were already applied."""
+    with conn.cursor() as cur:
+        cur.execute(NOT_OWNED_SQL)
+        rows = cur.fetchall()
+    conn.commit()
+    words = set(re.findall(r"\w+", " ".join(sql_texts)))
+    return [stmt for name, stmt in rows if name in words]
 
 
 def run_file(conn, path):
@@ -210,6 +239,17 @@ def main():
     pending = [p for p in files if p.name not in done]
     print(f"[DB] {len(files)} migration files, {len(done)} already recorded, {len(pending)} to apply")
     present = already_in_database(conn, [p.name for p in pending])
+    fixes = ownership_fixes(conn, [p.read_text(encoding="utf-8-sig") for p in pending if p.name not in present]
+                            + [POST_SETUP_SQL]) if pending else []
+    if fixes:
+        print(f"[ERROR] {len(fixes)} database objects belong to another database user, so the update would stop halfway.")
+        print("        Nothing was changed. Make a backup, then run these lines as supabase_admin and start again:")
+        print("        docker exec -it supabase-db psql -U supabase_admin -d postgres\n")
+        for stmt in fixes:
+            print(f"  {stmt}")
+        if not args.dry_run:
+            conn.close()
+            sys.exit(1)
     if args.dry_run:
         for p in pending:
             print(f"  pending: {p.name}" + (" (already in the database: will be recorded, not run)" if p.name in present else ""))
