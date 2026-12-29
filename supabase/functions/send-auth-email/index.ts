@@ -2,6 +2,7 @@
 // GoTrue calls this instead of sending mail itself, so reset / signup mail leaves from the
 // same sender mailbox (SMTP_FROM_EMAIL) as send-email and send-notifications.
 // Signup mail carries only the 6-digit code (the web app asks for it); reset mail only the link.
+// With LOGIN_EMAIL_CODE=true the login mail ("magiclink") carries the 6-digit login code instead of a link.
 //
 // Security: every request must carry a valid Standard Webhooks signature made with
 // SEND_EMAIL_HOOK_SECRET. Unsigned or wrongly signed requests are rejected, so
@@ -134,6 +135,9 @@ function build(payload: any): { to: string; subject: string; html: string; linkP
     case "invite":
       return { to, subject: "You have been invited", linkPath: u.pathname, html: wrap("You have been invited", `<p>You have been invited to create a user. Follow this link to accept the invite:</p><p><a href="${link}">Accept the invite</a></p>`) };
     case "magiclink":
+      if ((Deno.env.get("LOGIN_EMAIL_CODE") || "").trim().toLowerCase() === "true") {
+        return { to, subject: "Your Vulnerix login code", linkPath: "", html: wrap("Login code", `<p>Your Vulnerix login code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px;">${code}</p><p>It is valid for 10 minutes. If you did not try to log in, change your password.</p>`) };
+      }
       return { to, subject: "Your Magic Link", linkPath: u.pathname, html: wrap("Magic Link", `<p>Follow this link to log in:</p><p><a href="${link}">Log In</a></p>${codeLine}`) };
     case "reauthentication":
       return { to, subject: "Confirm reauthentication", linkPath: "", html: wrap("Confirm reauthentication", `<p>Enter the code: ${code}</p>`) };

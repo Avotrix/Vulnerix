@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Package, Search, Edit2, Trash2, Mail, Plus, Upload, Loader2
+  Package, Search, Edit2, Trash2, Mail, Plus, Upload, Loader2, Download
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTechStacks, useUserSettings } from "@/hooks/useSupabaseData";
@@ -97,6 +103,51 @@ const TechStack = () => {
   // Set only when the conflict originated from editing an existing row.
   const [pendingEditId, setPendingEditId] = useState<string | null>(null);
   const [pendingEditData, setPendingEditData] = useState<any | null>(null);
+
+  // Export the full tech stack (all rows, ignoring search) in the same
+  // columns as the upload template so the file can be re-uploaded.
+  const handleExport = async (format: "csv" | "xlsx") => {
+    if (techStacks.length === 0) {
+      toast({ title: "Nothing to export", description: "Your tech stack is empty." });
+      return;
+    }
+    const headers = ["organization", "vendor", "product", "version", "email_to", "uploaded_at"];
+    const rows = techStacks.map(s => [
+      s.organization || "",
+      s.vendorName || "",
+      s.productName || "",
+      s.productVersion || "",
+      s.emailList || s.emailId || "",
+      s.uploadedAt || "",
+    ]);
+    const date = new Date().toISOString().slice(0, 10);
+    let blob: Blob;
+    if (format === "csv") {
+      // Quote every cell; prefix formula-like values to block CSV injection.
+      const cell = (v: string) => {
+        const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+      const csv = [headers, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+      blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    } else {
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet("Tech Stack");
+      ws.columns = headers.map(h => ({ header: h, key: h, width: h === "email_to" ? 50 : 22 }));
+      rows.forEach(r => ws.addRow(r));
+      ws.getRow(1).font = { bold: true };
+      const buffer = await workbook.xlsx.writeBuffer();
+      blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tech_stack_${date}.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Export ready", description: `${techStacks.length} products exported as ${format.toUpperCase()}.` });
+  };
 
   const filteredStacks = techStacks.filter(stack => 
     stack.vendorName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -348,6 +399,18 @@ const TechStack = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleExport("csv")}>CSV (.csv)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport("xlsx")}>Excel (.xlsx)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="outline" onClick={() => setIsManualModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Manually

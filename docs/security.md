@@ -17,6 +17,36 @@ Built in:
 - The web app page is never cached; build files are cached and a missing file returns 404.
 - Supabase Studio is stopped unless you choose to keep it running.
 
+### Login by emailed code (optional)
+
+With this setting every login needs the password and a 6-digit code sent by email (valid 10 minutes). It is off by default.
+
+1. Set up mail first (`configure_mail.py`). Without mail nobody can log in.
+2. In the Supabase `.env` set `LOGIN_EMAIL_CODE=true`, then run the installer again. It rebuilds the web app and passes the setting to the functions.
+3. Block the password-only login at your reverse proxy. **Without this step anyone who has a password can skip the code.** Example for nginx, when the API is on the same host name:
+
+```nginx
+# outside the server block
+map "$arg_grant_type:$content_type" $vx_token_ok {
+    default 0;
+    "~^refresh_token:application/json" 1;
+}
+
+# inside the server block, before the general /auth/v1/ location
+location ~ ^/auth/v1/(otp|magiclink)$ { return 403; }
+location ~ ^/auth/v1/token$ {
+    if ($vx_token_ok = 0) { return 403; }
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+If your API is under a path such as `/supabase-api`, add that path to both locations and strip it before `proxy_pass`. Also close the API port (8000) to the network: a direct call to it would skip the proxy. `check_install.py` tests the public address and fails if password-only login is still open.
+
+If the mail service is down, an admin can log in with the password alone, at most twice a day (IST). Each time is recorded in System Logs. Other users have to wait until mail works again.
+
 For internet-facing servers:
 - Put the web app and API behind HTTPS (reverse proxy) and pass only the API paths the app uses (`/auth/v1/`, `/rest/v1/`, `/functions/v1/`, `/storage/v1/`, `/realtime/v1/`); block `/pg/`, `/auth/v1/admin` and everything else.
 - Open only 80/443 in the firewall. Note that Docker-published ports bypass `ufw`; use the `DOCKER-USER` chain to close 8000, 8443 and 8080 to the internet.

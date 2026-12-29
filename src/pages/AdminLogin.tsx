@@ -12,11 +12,13 @@ import vulnerixLogo from "@/assets/vulnerix-logo.png";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, verifyLoginCode, isAuthenticated } = useAuth();
   const { isAdminAuthenticated, isAdminLoading, checkAdminStatus } = useAdmin();
   const { toast } = useToast();
   
   const [isLoading, setIsLoading] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -35,7 +37,9 @@ const AdminLogin = () => {
 
     try {
       // First, authenticate with Supabase Auth
-      const { error: loginError } = await login(formData.email, formData.password);
+      const { error: loginError, needsCode: codeSent } = needsCode
+        ? { ...(await verifyLoginCode(formData.email, code)), needsCode: false }
+        : await login(formData.email, formData.password);
       
       if (loginError) {
         toast({
@@ -44,6 +48,12 @@ const AdminLogin = () => {
           variant: "destructive"
         });
         setIsLoading(false);
+        return;
+      }
+
+      if (codeSent) {
+        setNeedsCode(true);
+        toast({ title: "Check your email", description: "We sent a 6-digit login code to your email." });
         return;
       }
 
@@ -132,6 +142,16 @@ const AdminLogin = () => {
                 />
               </div>
             </div>
+
+            {needsCode && (
+              <div className="space-y-2">
+                <Label htmlFor="admin-code" className="text-foreground">Login code</Label>
+                <Input id="admin-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456"
+                  value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
+                <button type="button" className="text-sm text-primary hover:underline"
+                  onClick={() => { setNeedsCode(false); setCode(''); }}>Start again</button>
+              </div>
+            )}
 
             <Button 
               type="submit" 

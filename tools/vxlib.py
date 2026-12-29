@@ -135,6 +135,11 @@ def mail_configured(env):
     return bool(user and pw and env.get("SMTP_HOST") not in ("", "supabase-mail") and not fake.search(user) and not fake.search(pw))
 
 
+def login_email_code(env):
+    """True when the Supabase .env asks for a 6-digit email code on every login (LOGIN_EMAIL_CODE=true)."""
+    return env.get("LOGIN_EMAIL_CODE", "").strip().lower() == "true"
+
+
 def password_problems(pw, email=""):
     """Same rules as the web app: 12+ characters, upper, lower, digit, special, no name from the email."""
     out = []
