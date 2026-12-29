@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Monitor, Plus, Search } from "lucide-react";
+import { Download, Loader2, Monitor, Plus, Search } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import AddAssetModal from "@/components/modals/AddAssetModal";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Agent, AgentPlatform, agentPlatform, assetsApi, compareVersions, isAgentOnline, Tenant } from "@/lib/assetsApi";
 import { planById, plansApi, TenantPlanUsage } from "@/lib/plans";
+import { downloadFullReport } from "@/lib/reports";
 
 const Assets = () => {
   const { toast } = useToast();
@@ -74,6 +75,19 @@ const Assets = () => {
     return [a.hostname, a.os_name, a.os_build, a.logged_on_user, a.ip_primary].some((v) => (v || "").toLowerCase().includes(q));
   });
 
+  const [reportProgress, setReportProgress] = useState<string | null>(null);
+  const downloadReport = async () => {
+    setReportProgress(`0/${rows.length}`);
+    try {
+      const label = client === "all" ? "All clients" : tenantName[client] || client;
+      await downloadFullReport(rows, tenantName, label, (d, t) => setReportProgress(`${d}/${t}`));
+    } catch (e) {
+      toast({ title: "Report failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setReportProgress(null);
+    }
+  };
+
   const planRows = profileUsage ? [profileUsage] : [];
   return (
     <DashboardLayout>
@@ -83,15 +97,21 @@ const Assets = () => {
             <h1 className="text-3xl font-display font-bold text-foreground">Assets</h1>
             <p className="text-muted-foreground">{rows.length} assets</p>
           </div>
-          <Button variant="accent" onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Asset
-          </Button>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={downloadReport} disabled={!!reportProgress || rows.length === 0} title="Excel workbook with the assets shown below, their software and vulnerabilities">
+              {reportProgress ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
+              {reportProgress ? `Preparing ${reportProgress}` : "Download report"}
+            </Button>
+            <Button variant="accent" onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Asset
+            </Button>
+          </div>
         </div>
 
         {planRows.map((u) => {
           const full = u.assets_used >= u.asset_limit;
-          const near = !full && u.assets_used >= 8;
+          const near = !full && u.assets_used >= Math.floor(u.asset_limit * 0.8);
           return (
             <div key="profile-plan" className={`rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm ${full ? "border-destructive bg-destructive/5" : near ? "border-amber-500 bg-amber-50 dark:bg-amber-950/20" : "border-border bg-muted/30"}`}>
               <div>

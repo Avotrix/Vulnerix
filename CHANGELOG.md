@@ -1,7 +1,17 @@
 # Changelog
 
-## Unreleased
+## v3.2.2 (December 2026)
 
+Vulnerix v3.2.2 makes Linux results match what the distribution says is still open, finds CVEs that NVD has not analysed yet, and adds Excel report downloads for assets.
+
+- **Fewer false positives on Linux (Ubuntu, Debian).** Distributions often patch security issues without changing the upstream version, so NVD data alone could flag already-patched CVEs. Vulnerix now checks each CVE against the distribution's security data (through [OSV](https://osv.dev)) for the exact installed package version: CVEs fixed in that version are hidden, and CVEs the distribution does not list for the package are marked low confidence. Only package names, versions and the distribution release are sent to OSV. This removes the v3.2.0 known limitation for Ubuntu and Debian.
+- **Earlier detection of new CVEs on Linux.** Many new CVEs have no NVD product data yet. For Linux packages, Vulnerix now uses the affected product and version data from the CVE record, compares it with the installed version, and then applies the distribution check. The installer adds the migration `20270101000000_asset_affected_cves.sql` for this.
+- **Limitations:** Linux kernel packages are not checked for CVEs, as before. Other distributions (RHEL, Rocky, Alma, SUSE) use NVD data only.
+- **Linux agent 1.0.1:** reports the source package of each dpkg and rpm package (for example `openssh-client` from `openssh`), which the distribution data is keyed by, and reads versions like `5.6.1+really5.4.5` as 5.4.5.
+- **Bundled agents are signed.** The Linux and Mac agents in `download/` come with their Avotrix release signatures (`download/SIGNATURES`), and the installer publishes them signed. On plans with remote updates, installed agents now update themselves after a Vulnerix upgrade; before, they refused the unsigned bundled release. The installer now also publishes a bundled agent on a server that has older signed releases, and leaves the server alone only when it already has that version or a newer one.
+- **Report downloads (Excel).** On **Assets**, **Download report** saves one workbook for the assets shown, with Summary, Assets, Software, Vulnerabilities (CVE IDs grouped per asset, program, version, vendor and product) and Vulnerability details (one row per CVE) sheets (issue #37). On an asset page, **Download vulnerabilities** (issue #39) and **Download software** (issue #40) save that asset's lists.
+- **Profile: Instance ID.** The Profile page shows this server's Instance ID (the `VULNERIX_INSTALL_ID` the installer sets, the same value telemetry sends), read-only with a copy button. It comes from the server and cannot be changed in the web app.
+- **Asset page:** the "incomplete results" box and the Linux backport note are removed; each program's scan reason says why it was or was not checked.
 - **Sign-in alerts:** after every sign-in the account owner gets an email with the date and time, device, browser, approximate location and IP address. On by default once mail is set up; `LOGIN_ALERTS=false` turns it off. The location is looked up on your own server, no IP address is sent out. See docs/security.md.
 - **One look for all mails:** every mail (codes, password reset, alerts, digests, advisories, contact form) now has the Vulnerix logo, "by Avotrix" and an Avotrix footer.
 - **Security: Assets and Clients are now for admins only.** Before, every signed-in account could see and change the PCs and clients of the whole installation. If your accounts all belong to one team, you can open the section again, see docs/security.md.
