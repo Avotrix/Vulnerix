@@ -192,7 +192,7 @@ const SystemConfig = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">System Configuration</h1>
           <p className="text-muted-foreground">Manage engine settings, sources, and thresholds</p>
@@ -263,7 +263,7 @@ const SystemConfig = () => {
             />
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Button 
               variant="outline" 
               onClick={() => setConfirmDialog({ open: true, action: 'trigger_engine' })}
@@ -276,7 +276,7 @@ const SystemConfig = () => {
               )}
               Trigger Engine Manually
             </Button>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Clock className="h-4 w-4 text-muted-foreground" />
               <Select 
                 value={settings.engineSchedule} 

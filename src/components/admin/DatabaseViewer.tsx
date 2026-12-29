@@ -278,16 +278,16 @@ const DatabaseViewer = () => {
           >
             <Card className="border-border overflow-hidden">
               <div
-                className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/30"
+                className="flex items-center justify-between gap-2 p-4 cursor-pointer hover:bg-muted/30"
                 onClick={() => setExpandedTable(expandedTable === table.name ? null : table.name)}
               >
-                <div className="flex items-center gap-4">
-                  <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="hidden sm:flex h-10 w-10 shrink-0 rounded-lg bg-accent/10 items-center justify-center">
                     <Table className="h-5 w-5 text-accent" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-medium text-foreground">{table.name}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-mono font-medium text-foreground break-all">{table.name}</span>
                       {table.rlsEnabled && (
                         <Badge variant="outline" className="text-xs gap-1">
                           <Shield className="h-3 w-3" />
@@ -298,8 +298,8 @@ const DatabaseViewer = () => {
                     <p className="text-sm text-muted-foreground">{table.description}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <div className="text-right">
+                <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                  <div className="text-right whitespace-nowrap">
                     <p className="text-sm font-medium text-foreground">{table.rowCount} rows</p>
                     <p className="text-xs text-muted-foreground">{table.columns.length} columns</p>
                   </div>

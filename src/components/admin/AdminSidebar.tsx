@@ -8,12 +8,17 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import vulnerixLogo from "@/assets/vulnerix-logo.png";
 
 interface AdminSidebarProps {
   collapsed: boolean;
   onToggle: () => void;
+  /** Phones: the sidebar is a drawer, opened from the top bar in AdminPanel. */
+  mobileOpen: boolean;
+  onMobileOpenChange: (open: boolean) => void;
 }
 
 const navItems = [
@@ -29,7 +34,10 @@ const navItems = [
   { icon: CreditCard, label: 'Plans', path: '/admin/panel?tab=plans', section: 'plans' },
 ];
 
-const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {
+const AdminSidebar = ({ collapsed: collapsedOnDesktop, onToggle, mobileOpen, onMobileOpenChange }: AdminSidebarProps) => {
+  const isMobile = useIsMobile();
+  const collapsed = collapsedOnDesktop && !isMobile;
+  const closeMobile = () => onMobileOpenChange(false);
   const location = useLocation();
   const { user, logout } = useAuth();
   const searchParams = new URLSearchParams(location.search);
@@ -40,12 +48,8 @@ const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {
     return currentTab === section;
   };
 
-  return (
-    <TooltipProvider>
-      <aside className={cn(
-        "fixed left-0 top-0 h-full bg-card border-r border-border z-50 transition-all duration-300 flex flex-col",
-        collapsed ? "w-16" : "w-64"
-      )}>
+  const content = (
+    <>
         {/* Header */}
         <div className="h-16 border-b border-border flex items-center justify-between px-4">
           {!collapsed && (
@@ -64,7 +68,8 @@ const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {
             variant="ghost" 
             size="icon" 
             onClick={onToggle}
-            className="h-8 w-8 flex-shrink-0"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden md:inline-flex h-8 w-8 flex-shrink-0"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
@@ -121,6 +126,7 @@ const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {
               <Link
                 key={item.section}
                 to={item.path}
+                onClick={closeMobile}
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm font-medium",
                   active 
@@ -157,6 +163,28 @@ const AdminSidebar = ({ collapsed, onToggle }: AdminSidebarProps) => {
             {!collapsed && <span className="ml-2">Logout</span>}
           </Button>
         </div>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
+        <SheetContent side="left" className="w-72 max-w-[85vw] p-0 flex flex-col gap-0 bg-card">
+          <SheetTitle className="sr-only">Admin menu</SheetTitle>
+          <SheetDescription className="sr-only">Sections of the admin panel</SheetDescription>
+          {content}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <TooltipProvider>
+      <aside className={cn(
+        "fixed left-0 top-0 h-full bg-card border-r border-border z-50 transition-all duration-300 hidden md:flex flex-col",
+        collapsed ? "w-16" : "w-64"
+      )}>
+        {content}
       </aside>
     </TooltipProvider>
   );
