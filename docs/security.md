@@ -40,9 +40,10 @@ With this setting every login needs the password and a 6-digit code sent by emai
 
 ```nginx
 # outside the server block
-map "$arg_grant_type:$content_type" $vx_token_ok {
+# (use it exactly like this: it allows only the web app's own session refresh)
+map "$args $content_type" $vx_token_ok {
     default 0;
-    "~^refresh_token:application/json" 1;
+    "~^grant_type=refresh_token application/json(;|$)" 1;
 }
 
 # inside the server block, before the general /auth/v1/ location
