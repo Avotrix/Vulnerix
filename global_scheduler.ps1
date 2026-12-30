@@ -38,6 +38,12 @@ try {
         -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
 } catch { Write-Output "$(& $Stamp) global_scheduler[cpe]: could not start cpe_worker.py: $($_.Exception.Message)" }
 
+# ---- Exploit data for "Fix these first" (threat_intel.py): known-exploited CVEs and exploit chances. Exits at
+#      once unless an update is due (about once a day). Turn it off: set THREAT_INTEL="off" in .env.
+try {
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy threat_intel.py >> logs\threat_intel.log 2>&1" `
+        -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
+} catch { Write-Output "$(& $Stamp) global_scheduler[threat]: could not start threat_intel.py: $($_.Exception.Message)" }
 # ---- Places for the sign-in alert mails: loads the free DB-IP file once a month (ip_locations.py), in the background.
 try {
     Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy ip_locations.py >> logs\ip_locations.log 2>&1" `

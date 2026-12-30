@@ -98,6 +98,7 @@ describe("demo app", () => {
 
   it.each([
     ["/dashboard", "Security Overview"],
+    ["/fix-first", /SharePoint Server 2019/],
     ["/advisories", /vulnerabilities found/],
     ["/tech-stack", "FortiOS"],
     ["/assets", "DEMO-MFG-PC01"],

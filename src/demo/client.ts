@@ -74,9 +74,16 @@ export const createDemoClient = () => {
   const write = async () => blocked();
   return {
     from: (table: string) => new DemoQuery(table),
-    rpc: async (name: string, args: Row = {}): Promise<Result> => {
-      if (FUNCTIONS[name]) return { data: FUNCTIONS[name](args), error: null };
-      return CHANGES.test(name) ? blocked() : missing(`function ${name}`);
+    rpc: (name: string, args: Row = {}) => {
+      const run = async (): Promise<Result> => {
+        if (FUNCTIONS[name]) return { data: FUNCTIONS[name](args), error: null };
+        return CHANGES.test(name) ? blocked() : missing(`function ${name}`);
+      };
+      const result = run();
+      return Object.assign(result, {
+        range: (from: number, to: number) =>
+          result.then((r) => (Array.isArray(r.data) ? { ...r, data: r.data.slice(from, to + 1) } : r)),
+      });
     },
     functions: {
       invoke: async (name: string, options?: { body?: Row }): Promise<Result> => {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **New: "Fix these first".** The dashboard and a new page list the programs to update first, ranked by real attacks instead of severity alone. CVEs in CISA's Known Exploited Vulnerabilities catalog (KEV) come first, then CVEs with a 10% or higher chance of being exploited in the next 30 days (EPSS by FIRST). Critical CVEs without an EPSS score yet are kept in the list. It covers your tech stack and, for accounts that can open Assets, all active assets, with one entry per program version.
+- **Exploit labels.** The Advisories page and the asset pages show "Known exploited" and the exploit chance next to each CVE. Asset pages list known-exploited CVEs first.
+- **New daily download.** The scheduler starts `threat_intel.py`, which downloads two public files from `cisa.gov` and `empiricalsecurity.com`, or from `raw.githubusercontent.com` if those fail. Nothing about your install is sent. Set `THREAT_INTEL="off"` in `.env` to turn it off.
+- **Upgrading:** run the installer again. The migration `20261228000000_threat_intel.sql` only adds new tables and functions, about 50 MB with data. Matching, alerts and emails are unchanged.
 - **Public demo (optional):** with `VITE_DEMO="true"` in `.env`, the landing and sign-in pages get a "Try Live Demo" button, and `/demo` opens the app without an account. It runs on sample data in the visitor's browser, is view only, and never contacts your server. Off by default. See docs/demo.md.
 - **Sign-in alerts:** after every sign-in the account owner gets an email with the date and time, device, browser, approximate location and IP address. On by default once mail is set up; `LOGIN_ALERTS=false` turns it off. The location is looked up on your own server, no IP address is sent out. See docs/security.md.
 - **One look for all mails:** every mail (codes, password reset, alerts, digests, advisories, contact form) now has the Vulnerix logo, "by Avotrix" and an Avotrix footer.

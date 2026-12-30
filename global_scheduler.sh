@@ -21,6 +21,9 @@ mkdir -p "$PROJECT_DIR/logs"
 #   holds a lock file, so a run that starts while the previous one is still busy exits at once.
 ( cd "$PROJECT_DIR" && "$PY" cpe_worker.py >> "$PROJECT_DIR/logs/cpe_worker.log" 2>&1 ) </dev/null &
 
+# - Exploit data for "Fix these first" (threat_intel.py): known-exploited CVEs and exploit chances. Exits at
+#   once unless an update is due (about once a day). Turn it off: set THREAT_INTEL="off" in .env.
+( cd "$PROJECT_DIR" && "$PY" threat_intel.py >> "$PROJECT_DIR/logs/threat_intel.log" 2>&1 ) </dev/null &
 # - Places for the sign-in alert mails: loads the free DB-IP file once a month (ip_locations.py), in the background.
 ( cd "$PROJECT_DIR" && "$PY" ip_locations.py >> "$PROJECT_DIR/logs/ip_locations.log" 2>&1 ) </dev/null &
 

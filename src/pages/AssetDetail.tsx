@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { ExploitBadges } from "@/components/ExploitBadges";
+import { useThreatIntel } from "@/hooks/useFixFirst";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -99,6 +101,8 @@ const AssetDetail = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
+  const vulnCveIds = useMemo(() => vulns.flatMap((v) => (v.cve_match ? [v.cve_match] : [])), [vulns]);
+  const threatIntel = useThreatIntel(vulnCveIds);
 
   const load = useCallback(async () => {
     try {
@@ -424,7 +428,10 @@ const AssetDetail = () => {
               const inRS = inR.filter((v) => !vulnSoftware || v.software_name === vulnSoftware);
               const SEVS = ["Critical", "High", "Medium", "Low", "Unknown"];
               const bySev = SEVS.map((s) => [s, inRS.filter((v) => sevOf(v).toLowerCase() === s.toLowerCase()).length] as const).filter(([, n]) => n > 0);
-              const fv = inRS.filter((v) => !vulnSeverity || sevOf(v).toLowerCase() === vulnSeverity.toLowerCase());
+              const isExploited = (v: AssetVuln) => Number(!!v.cve_match && !!threatIntel.get(v.cve_match)?.kev);
+              const fv = inRS
+                .filter((v) => !vulnSeverity || sevOf(v).toLowerCase() === vulnSeverity.toLowerCase())
+                .sort((a, b) => isExploited(b) - isExploited(a));  // stable sort: keeps the CVSS order within each group
               const flow = q ? lowV.filter((v) => `${v.software_name} ${v.cve_match || ""} ${v.cert_in || ""}`.toLowerCase().includes(q)) : lowV;
               const fs = q ? scans.filter((x) => `${x.software_name} ${x.status} ${x.mapped_to || ""} ${x.reason || ""}`.toLowerCase().includes(q)) : scans;
               const counts = (st: ScanStatus) => scans.filter((x) => x.status === st).length;
@@ -552,6 +559,9 @@ const AssetDetail = () => {
                                 {v.source === "cert_in" && v.cert_in && v.cve_match ? (
                                   safeUrl(v.reference_url) ? <a href={safeUrl(v.reference_url)!} target="_blank" rel="noopener noreferrer" className="block text-xs text-accent hover:underline">{v.cert_in}</a> : <span className="block text-xs text-muted-foreground">{v.cert_in}</span>
                                 ) : null}
+                                <span className="mt-1 flex flex-col items-start gap-1">
+                                  <ExploitBadges intel={v.cve_match ? threatIntel.get(v.cve_match) : undefined} />
+                                </span>
                               </TableCell>
                               <TableCell>{v.software_name}</TableCell>
                               <TableCell>{v.version || "—"}</TableCell>
@@ -569,7 +579,7 @@ const AssetDetail = () => {
                       </TableBody>
                     </Table>
                   </div>
-                  <p className="text-xs text-muted-foreground">Showing {Math.min(fv.length, 500)} of {fv.length}, highest CVSS first.</p>
+                  <p className="text-xs text-muted-foreground">Showing {Math.min(fv.length, 500)} of {fv.length}, known exploited first, then highest CVSS.</p>
                   {flow.length > 0 && (
                     <>
                       <h3 className="font-semibold pt-2">Low confidence ({flow.length})</h3>
