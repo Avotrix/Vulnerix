@@ -140,6 +140,11 @@ def login_email_code(env):
     return env.get("LOGIN_EMAIL_CODE", "").strip().lower() == "true"
 
 
+def public_demo(env):
+    """True when the app .env turns on the public demo on sample data (VITE_DEMO=true)."""
+    return env.get("VITE_DEMO", "").strip().lower() == "true"
+
+
 def password_problems(pw, email=""):
     """Same rules as the web app: 12+ characters, upper, lower, digit, special, no name from the email."""
     out = []

@@ -23,6 +23,7 @@ import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
 import AdminLogin from "./pages/AdminLogin";
 import AdminPanel from "./pages/AdminPanel";
+import { DemoGate } from "@/demo/DemoGate";
 
 const queryClient = new QueryClient();
 
@@ -212,6 +213,7 @@ const App = () => (
             <BrowserRouter>
               <AppRoutes />
             </BrowserRouter>
+            <DemoGate />
           </TooltipProvider>
         </ThemeProvider>
       </AdminProvider>

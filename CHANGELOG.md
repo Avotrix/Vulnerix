@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Public demo (optional):** with `VITE_DEMO="true"` in `.env`, the landing and sign-in pages get a "Try Live Demo" button, and `/demo` opens the app without an account. It runs on sample data in the visitor's browser, is view only, and never contacts your server. Off by default. See docs/demo.md.
 - **Sign-in alerts:** after every sign-in the account owner gets an email with the date and time, device, browser, approximate location and IP address. On by default once mail is set up; `LOGIN_ALERTS=false` turns it off. The location is looked up on your own server, no IP address is sent out. See docs/security.md.
 - **One look for all mails:** every mail (codes, password reset, alerts, digests, advisories, contact form) now has the Vulnerix logo, "by Avotrix" and an Avotrix footer.
 - **Security: Assets and Clients are now for admins only.** Before, every signed-in account could see and change the PCs and clients of the whole installation. If your accounts all belong to one team, you can open the section again, see docs/security.md.

@@ -113,7 +113,7 @@ const Clients = () => {
           <p className="text-muted-foreground">{tenants.length} clients</p>
         </div>
 
-        <div className="flex gap-2 max-w-md">
+        <div data-demo-lock className="flex gap-2 max-w-md">
           <Input placeholder="New client name" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <Button variant="accent" onClick={createClient} disabled={creating || !newName.trim()}>
             <Plus className="h-4 w-4 mr-2" /> Create
@@ -194,7 +194,7 @@ const Clients = () => {
                   <TokenForm tenantId={deploy.id} onCreated={(t) => { setNewToken(t); setShowForm(false); }} />
                 </div>
               ) : (
-                <Button variant="accent" onClick={() => setShowForm(true)}>
+                <Button data-demo-lock variant="accent" onClick={() => setShowForm(true)}>
                   <Plus className="h-4 w-4 mr-2" /> Generate token
                 </Button>
               )}
@@ -228,7 +228,7 @@ const Clients = () => {
                         <TableCell><Badge variant={st === "Active" ? "default" : "outline"}>{st}</Badge></TableCell>
                         <TableCell className="text-right">
                           {st === "Active" && (
-                            <Button variant="outline" size="sm" onClick={() => revoke(t.id)}>Revoke</Button>
+                            <Button data-demo-lock variant="outline" size="sm" onClick={() => revoke(t.id)}>Revoke</Button>
                           )}
                         </TableCell>
                       </TableRow>

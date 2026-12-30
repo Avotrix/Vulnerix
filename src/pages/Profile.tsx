@@ -243,7 +243,7 @@ const Profile = () => {
             </div>
 
             <div className="pt-4 flex justify-end">
-              <Button variant="accent" onClick={handleSave} disabled={isSaving}>
+              <Button data-demo-lock variant="accent" onClick={handleSave} disabled={isSaving}>
                 {isSaving ? (
                   <>Saving...</>
                 ) : (

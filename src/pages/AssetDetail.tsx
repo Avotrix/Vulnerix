@@ -252,15 +252,15 @@ const AssetDetail = () => {
           </div>
           {a.status === "active" && (
             <div className="flex flex-wrap gap-3">
-              <Button variant="outline" onClick={refresh} disabled={busy}>
+              <Button data-demo-lock variant="outline" onClick={refresh} disabled={busy}>
                 <RefreshCw className="h-4 w-4 mr-2" /> Refresh inventory now
               </Button>
-              <Button variant="outline" onClick={rescan} disabled={busy || scanning}>
+              <Button data-demo-lock variant="outline" onClick={rescan} disabled={busy || scanning}>
                 {scanning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldAlert className="h-4 w-4 mr-2" />} Re-scan
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" disabled={busy}>
+                  <Button data-demo-lock variant="destructive" disabled={busy}>
                     <Trash2 className="h-4 w-4 mr-2" /> Retire agent
                   </Button>
                 </AlertDialogTrigger>
@@ -282,7 +282,7 @@ const AssetDetail = () => {
           {(a.status === "retired" || a.status === "moved") && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={busy}>
+                <Button data-demo-lock variant="destructive" disabled={busy}>
                   <Trash2 className="h-4 w-4 mr-2" /> Delete permanently
                 </Button>
               </AlertDialogTrigger>

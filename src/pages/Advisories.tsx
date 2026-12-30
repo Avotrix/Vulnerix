@@ -454,6 +454,7 @@ const Advisories = () => {
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button 
+                            data-demo-lock
                             variant={emailStatuses[advisory.id || advisory.cve_id] === 'sent' ? "secondary" : emailStatuses[advisory.id || advisory.cve_id] === 'failed' ? "destructive" : "accent"}
                             size="sm"
                             className="w-full"

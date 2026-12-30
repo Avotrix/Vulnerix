@@ -83,7 +83,7 @@ const Assets = () => {
             <h1 className="text-3xl font-display font-bold text-foreground">Assets</h1>
             <p className="text-muted-foreground">{rows.length} assets</p>
           </div>
-          <Button variant="accent" onClick={() => setAddOpen(true)}>
+          <Button data-demo-lock variant="accent" onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Add Asset
           </Button>
