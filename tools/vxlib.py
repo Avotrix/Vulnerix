@@ -135,6 +135,16 @@ def mail_configured(env):
     return bool(user and pw and env.get("SMTP_HOST") not in ("", "supabase-mail") and not fake.search(user) and not fake.search(pw))
 
 
+def login_email_code(env):
+    """True when the Supabase .env asks for a 6-digit email code on every login (LOGIN_EMAIL_CODE=true)."""
+    return env.get("LOGIN_EMAIL_CODE", "").strip().lower() == "true"
+
+
+def public_demo(env):
+    """True when the app .env turns on the public demo on sample data (VITE_DEMO=true)."""
+    return env.get("VITE_DEMO", "").strip().lower() == "true"
+
+
 def password_problems(pw, email=""):
     """Same rules as the web app: 12+ characters, upper, lower, digit, special, no name from the email."""
     out = []
@@ -372,6 +382,33 @@ def http_json(url, data=None, headers=None, timeout=30):
         return e.code, e.read().decode("utf-8", "replace")
     except Exception as e:
         return 0, str(e)
+
+
+def storage_upload(bucket, path, data, timeout=300):
+    """Upload bytes to this server's Supabase storage (replaces an existing object). Returns (HTTP code, body)."""
+    sb = read_env(SB_ENV)
+    key = sb["SERVICE_ROLE_KEY"]
+    req = urllib.request.Request(
+        f"http://localhost:{sb.get('KONG_HTTP_PORT', '8000')}/storage/v1/object/{bucket}/{path}", data=data, method="POST",
+        headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/octet-stream", "x-upsert": "true"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+    except Exception as e:
+        return 0, str(e)
+
+
+def read_sha256sums(path):
+    """{relative file name: sha256} from a sha256sum list ("<hash>  ./linux/file")."""
+    out = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            name = parts[1].strip().lstrip("*")
+            out[name[2:] if name.startswith("./") else name] = parts[0].lower()
+    return out
 
 
 NVD_KEY_RE = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")

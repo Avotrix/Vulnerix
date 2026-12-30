@@ -5,6 +5,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import nodemailer from "npm:nodemailer";
 import { Buffer } from "node:buffer";
 import ExcelJS from "npm:exceljs";
+import { brand, button, esc, graphLogo, p, sender, smtpLogo } from "./mail.ts";
 
 // Threshold: at or below this many rows -> inline HTML table.
 // Above this -> short summary email + color-coded .xlsx attachment.
@@ -52,17 +53,18 @@ async function sendViaGraph(opts: {
   attachment?: { filename: string; contentBytes: string; contentType: string };
 }): Promise<void> {
   const message: any = {
+    attachments: [graphLogo],
     subject: opts.subject,
     body: { contentType: "HTML", content: opts.html },
     toRecipients: opts.to.map((address) => ({ emailAddress: { address } })),
   };
   if (opts.attachment) {
-    message.attachments = [{
+    message.attachments.push({
       "@odata.type": "#microsoft.graph.fileAttachment",
       name: opts.attachment.filename,
       contentType: opts.attachment.contentType,
       contentBytes: opts.attachment.contentBytes,
-    }];
+    });
   }
   const res = await fetch(
     `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(opts.fromEmail)}/sendMail`,
@@ -82,7 +84,9 @@ async function sendViaGraph(opts: {
 // fails (or is not configured) and SMTP_* is set, SMTP is tried. Failures are
 // written to admin_audit_logs (System Logs) through log_system_event.
 function smtpConfigured(): boolean {
-  return !!(Deno.env.get("SMTP_USER") && Deno.env.get("SMTP_PASS"));
+  // configure_mail.py writes "unused-graph-mode" when only Microsoft Graph is set up: there is no SMTP to fall back to.
+  const pass = Deno.env.get("SMTP_PASS");
+  return !!(Deno.env.get("SMTP_USER") && pass && pass !== "unused-graph-mode");
 }
 async function smtpSend(fromEmail: string, to: string[], subject: string, html: string,
   attachment?: { filename: string; contentBytes: string; contentType: string }): Promise<void> {
@@ -97,9 +101,9 @@ async function smtpSend(fromEmail: string, to: string[], subject: string, html: 
     // TLS certificates are verified; set SMTP_TLS_INSECURE=true only for a lab relay with a self-signed cert.
     tls: Deno.env.get("SMTP_TLS_INSECURE") === "true" ? { rejectUnauthorized: false } : undefined,
   });
-  const mailObj: any = { from: fromEmail || smtpUser, to: to.join(","), subject, html };
+  const mailObj: any = { from: sender(fromEmail || smtpUser), to: to.join(","), subject, html, attachments: [smtpLogo] };
   if (attachment) {
-    mailObj.attachments = [{ filename: attachment.filename, content: Buffer.from(attachment.contentBytes, "base64"), contentType: attachment.contentType }];
+    mailObj.attachments.push({ filename: attachment.filename, content: Buffer.from(attachment.contentBytes, "base64"), contentType: attachment.contentType });
   }
   await transporter.sendMail(mailObj);
 }
@@ -165,6 +169,7 @@ interface ResultRow {
   description: string | null;
   cvss_score: number | null;
   last_modified: string | null;
+  created_at: string | null;
   reference_url: string | null;
 }
 
@@ -188,9 +193,6 @@ function effectiveSeverity(r: ResultRow): string {
 function safeRef(u: any): string {
   const s = String(u ?? "");
   return /^https:\/\/(www\.)?(nvd\.nist\.gov|cert-in\.org\.in)(\/|$)/i.test(s) ? s : "";
-}
-function esc(s: any): string {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function sevColor(sev: string): string {
@@ -228,7 +230,7 @@ function sevArgb(sev: string): string {
 // severity cells, striped rows, hyperlinked CVE / CERT-In / Reference.
 async function buildDigestExcel(rows: ResultRow[]): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Vulnerix";
+  wb.creator = "Vulnerix by Avotrix";
   wb.created = new Date();
   const ws = wb.addWorksheet("Advisories", { views: [{ state: "frozen", ySplit: 1 }] });
 
@@ -317,7 +319,6 @@ async function buildDigestExcel(rows: ResultRow[]): Promise<Uint8Array> {
 // Summary email body used when the list is large and details are attached as
 // a spreadsheet. Explains what happened in plain language (no jargon).
 function buildAllClearHtml(products: {vendor: string; product: string; version: string}[], orgName: string): string {
-  const today = new Date().toISOString().slice(0, 10);
   const productRows = products.map((p, i) => {
     const bg = i % 2 === 0 ? "#ffffff" : "#f8fafc";
     return `<tr>
@@ -327,41 +328,18 @@ function buildAllClearHtml(products: {vendor: string; product: string; version: 
     </tr>`;
   }).join("");
 
-  return `
-  <div style="font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:0 auto;color:#0f172a;">
-    <div style="padding:20px 24px;border:1px solid #e2e8f0;border-radius:10px;">
-      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:16px 20px;margin-bottom:16px;">
-        <h2 style="margin:0 0 4px;color:#065f46;font-size:18px;">\u2705 All Clear \u2014 No New Vulnerabilities Found</h2>
-        <p style="margin:0;color:#047857;font-size:14px;">
-          Great news! No new CVE or CERT-In advisories have been found for <strong>${esc(orgName)}</strong> since the last report.
-        </p>
+  const th = (t: string) => `<th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#082245;border:1px solid #082245;">${t}</th>`;
+  return brand("All clear: no new vulnerabilities", `
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:14px 18px;margin-bottom:16px;color:#047857;font-size:14px;line-height:1.55;">
+        No new CVE or CERT-In advisories have been found for <strong>${esc(orgName)}</strong> since the last report.
       </div>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        The following products are being continuously monitored by Vulnerix:
-      </p>
-      <table style="width:100%;border-collapse:collapse;margin-top:12px;">
-        <thead>
-          <tr>
-            <th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#1e293b;border:1px solid #334155;">Vendor</th>
-            <th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#1e293b;border:1px solid #334155;">Product</th>
-            <th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#1e293b;border:1px solid #334155;">Version</th>
-          </tr>
-        </thead>
+      ${p("Vulnerix keeps watching these products for you:")}
+      <table style="width:100%;border-collapse:collapse;margin:0 0 16px;">
+        <thead><tr>${["Vendor", "Product", "Version"].map(th).join("")}</tr></thead>
         <tbody>${productRows}</tbody>
       </table>
-      <p style="font-size:14px;color:#334155;line-height:1.55;margin-top:16px;">
-        Vulnerix checks your tech stack against the <strong>National Vulnerability Database (NVD)</strong>
-        and <strong>CERT-In</strong> advisories. If any new vulnerability is discovered, you will be
-        notified immediately as per your notification preferences.
-      </p>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        Visit your <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix Dashboard</a> for the full advisory history.
-      </p>
-    </div>
-    <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
-      <p style="margin:0;color:#64748b;font-size:12px;">Powered by Vulnerix \u2022 Continuous vulnerability intelligence for your tech stack</p>
-    </div>
-  </div>`;
+      ${p("Your tech stack is checked against the <strong>National Vulnerability Database (NVD)</strong> and <strong>CERT-In</strong> advisories. If a new vulnerability is found, you are notified as set in your notification preferences.")}
+      ${button(`${siteUrl()}/dashboard`, "Open Vulnerix")}`, { sub: orgName, width: 900 });
 }
 
 function buildSummaryHtml(rows: ResultRow[]): string {
@@ -369,30 +347,11 @@ function buildSummaryHtml(rows: ResultRow[]): string {
   const sources = anyCivn
     ? "the National Vulnerability Database (NVD) and CERT-In"
     : "the National Vulnerability Database (NVD)";
-  return `
-  <div style="font-family:Segoe UI,Arial,sans-serif;max-width:700px;margin:0 auto;color:#0f172a;">
-    <div style="background:#1e293b;padding:20px 24px;border-radius:10px 10px 0 0;">
-      <h1 style="margin:0;color:#ffffff;font-size:20px;">Vulnerix — Vulnerability Alert</h1>
-      <p style="margin:6px 0 0;color:#cbd5e1;font-size:13px;">${rows.length} new advisories matched against your tech stack</p>
-    </div>
-    <div style="padding:20px 24px;border:1px solid #e2e8f0;border-top:none;">
-      <p style="font-size:14px;">Hello Team,</p>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        Vulnerix has detected <strong>${rows.length}</strong> vulnerabilities in the technology
-        stack you registered. These advisories are sourced from ${sources}.
-      </p>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        The complete details are attached as an Excel spreadsheet
-        (<strong>Vulnerix_Advisories.xlsx</strong>). Please review and take action.
-      </p>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        You can get these details directly from <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
-      </p>
-    </div>
-    <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
-      <p style="margin:0;color:#64748b;font-size:12px;">Powered by Vulnerix</p>
-    </div>
-  </div>`;
+  return brand("Vulnerability alert", p("Hello Team,") +
+    p(`Vulnerix has detected <strong>${rows.length}</strong> vulnerabilities in the technology stack you registered. These advisories are sourced from ${sources}.`) +
+    p("The complete details are attached as an Excel spreadsheet (<strong>Vulnerix_Advisories.xlsx</strong>). Please review and take action.") +
+    button(`${siteUrl()}/dashboard`, "Open Vulnerix"),
+    { sub: `${rows.length} new advisories matched against your tech stack` });
 }
 
 // Build the branded HTML digest for one recipient group.
@@ -406,7 +365,7 @@ function buildDigestHtml(rows: ResultRow[]): string {
   ];
 
   const th = (t: string) =>
-    `<th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#1e293b;border:1px solid #334155;white-space:nowrap;">${t}</th>`;
+    `<th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#082245;border:1px solid #082245;white-space:nowrap;">${t}</th>`;
 
   const headRow = `<tr>${headerCells.map(th).join("")}</tr>`;
 
@@ -443,7 +402,7 @@ function buildDigestHtml(rows: ResultRow[]): string {
       td(esc(r.product_name)),
       td(esc(r.version || "—"), "white-space:nowrap;"),
       td(fmtDate(r.last_modified), "white-space:nowrap;"),
-      td(`${shortDesc}${readFull}`, "min-width:260px;"),
+      td(`${shortDesc}${readFull}`, "min-width:180px;"),
     ];
     return `<tr>${cells.join("")}</tr>`;
   }).join("");
@@ -452,30 +411,11 @@ function buildDigestHtml(rows: ResultRow[]): string {
     ? "the National Vulnerability Database (NVD) and CERT-In"
     : "the National Vulnerability Database (NVD)";
 
-  return `
-  <div style="font-family:Segoe UI,Arial,sans-serif;max-width:900px;margin:0 auto;color:#0f172a;">
-    <div style="background:#1e293b;padding:20px 24px;border-radius:10px 10px 0 0;">
-      <h1 style="margin:0;color:#ffffff;font-size:20px;">Vulnerix — Vulnerability Alert</h1>
-      <p style="margin:6px 0 0;color:#cbd5e1;font-size:13px;">${rows.length} new advisories matched against your tech stack</p>
-    </div>
-    <div style="padding:20px 24px;border:1px solid #e2e8f0;border-top:none;">
-      <p style="font-size:14px;">Hello Team,</p>
-      <p style="font-size:14px;color:#334155;line-height:1.55;">
-        Vulnerix has detected the following vulnerabilities in your registered technology stack.
-        These advisories are sourced from ${sources}. Please review and take action.
-      </p>
-      <table style="width:100%;border-collapse:collapse;margin-top:12px;">
-        <thead>${headRow}</thead>
-        <tbody>${bodyRows}</tbody>
-      </table>
-      <p style="font-size:14px;color:#334155;line-height:1.55;margin-top:12px;">
-        You can get these details directly from <a href="${siteUrl()}/dashboard" style="color:#2563eb;text-decoration:none;font-weight:600;">Vulnerix</a>.
-      </p>
-    </div>
-    <div style="padding:14px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;background:#f8fafc;">
-      <p style="margin:0;color:#64748b;font-size:12px;">Powered by Vulnerix</p>
-    </div>
-  </div>`;
+  return brand("Vulnerability alert", p("Hello Team,") +
+    p(`Vulnerix has detected the following vulnerabilities in your registered technology stack. These advisories are sourced from ${sources}. Please review and take action.`) +
+    `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;margin:0 0 18px;"><thead>${headRow}</thead><tbody>${bodyRows}</tbody></table></div>` +
+    button(`${siteUrl()}/dashboard`, "Open Vulnerix"),
+    { sub: `${rows.length} new advisories matched against your tech stack`, width: 900 });
 }
 
 // IST offset in minutes (UTC+5:30). The edge/DB containers run in UTC, but the
@@ -598,7 +538,7 @@ async function processUser(
   console.log(`[processUser] fetching results...`);
   const { data: results } = await service
     .from("tech_stack_results")
-    .select("id, vendor, product_name, version, org_name, email_id, cve_match, severity_cve, cert_in, severity_cert_in, description, cvss_score, last_modified, reference_url")
+    .select("id, vendor, product_name, version, org_name, email_id, cve_match, severity_cve, cert_in, severity_cert_in, description, cvss_score, last_modified, created_at, reference_url")
     .eq("email_id", userEmail)
     .eq("org_name", orgName);
 
@@ -618,9 +558,8 @@ async function processUser(
     console.log(`[processUser] applying ${RECENT_DAYS}-day recency filter...`);
     const cutoff = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
     recent = rows.filter((r) => {
-      if (!r.last_modified) return false;
-      const t = new Date(r.last_modified).getTime();
-      return !isNaN(t) && t >= cutoff;
+      // Changed at the source, or newly matched for this product (for example after a new product was added).
+      return [r.last_modified, r.created_at].some((d) => !!d && new Date(d).getTime() >= cutoff);
     });
     console.log(`[processUser] ${recent.length} advisories within ${RECENT_DAYS} days`);
     // NOTE: do NOT return early when recent.length === 0.
@@ -731,8 +670,10 @@ async function processUser(
       console.log(`[processUser] all-clear email sent for ${orgName}`);
     } catch (clearErr: any) {
       console.error(`[processUser] all-clear send error:`, clearErr.message);
+      // Do not record it as sent, so the next run tries again.
+      return { sent: 0, recipients: clearRecipients.length, skipped: "all-clear send failed" };
     }
-    // Record sentinel so we don't re-send today.
+    // Record sentinel (only after a successful send) so we don't re-send today.
     await service.from("sent_notifications").upsert([{
       email_id: userEmail,
       org_name: orgName,

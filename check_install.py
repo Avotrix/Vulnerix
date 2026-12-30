@@ -102,6 +102,23 @@ def main():
     smtp = sb.get("SMTP_HOST") not in ("", "supabase-mail") and not vx.placeholder(sb.get("SMTP_USER", ""))
     check("mail configured", graph or smtp, "Microsoft Graph" if graph else "SMTP", "mail is off: run configure_mail.py", warn_only=True)
 
+    if sb.get("LOGIN_ALERTS", "").strip().lower() != "false":
+        check("sign-ins are recorded for the alert mails", q("select count(*) from pg_trigger where tgname='vx_record_login_trg';") == "1", "",
+              "the trigger on auth.sessions is missing, so no sign-in alerts are sent: see the output of setup_db.py", warn_only=True)
+
+    if vx.login_email_code(sb):
+        check("login codes can be mailed", vx.mail_configured(sb) and sb.get("GOTRUE_HOOK_SEND_EMAIL_ENABLED", "").lower() == "true", "",
+              "LOGIN_EMAIL_CODE=true but mail is off, so nobody can log in: run configure_mail.py")
+        api = sb.get("API_EXTERNAL_URL", "").rstrip("/")
+        api = api[:-len("/auth/v1")] if api.endswith("/auth/v1") else api
+        if vx.http_json(f"{api}/auth/v1/settings", headers={"apikey": anon})[0] != 200:
+            check("password-only login is blocked at the public address", False, "", f"could not reach {api} from here, so this was not checked: see docs/security.md, 'Login by emailed code'", warn_only=True)
+        else:
+            open_paths = [p for p in ("token?grant_type=password", "token?grant%5Ftype=password&grant_type=refresh_token", "otp")
+                          if vx.http_json(f"{api}/auth/v1/{p}", data={}, headers={"apikey": anon})[0] not in (403, 404)]
+            check("password-only login is blocked at the public address", not open_paths, api,
+                  f"{api} still accepts {', '.join(open_paths)}, so the login code can be skipped: see docs/security.md, 'Login by emailed code'")
+
     check("NVD API key set", not vx.placeholder(app.get("NVD_API_KEY", "")), "", "set NVD_API_KEY in .env")
     if vx.IS_WINDOWS:
         r = subprocess.run(["schtasks", "/Query", "/TN", "\\Vulnerix\\Scheduler"], text=True, capture_output=True)

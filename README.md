@@ -56,13 +56,13 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 
 ## Quick start
 
-You need Docker, Git, Python 3.10+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.2.0.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
+You need Docker, Git, Python 3.10+, 4 GB RAM and a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) (it arrives by email in a few minutes). Download `Vulnerix-v3.2.1.zip` from the [latest release](https://github.com/Avotrix/Vulnerix/releases/latest).
 
 **Linux (Ubuntu 22.04+ / Debian 12+)**
 
 ```bash
 sudo mkdir -p /opt/vulnerix && cd /opt/vulnerix
-sudo unzip /path/to/Vulnerix-v3.2.0.zip
+sudo unzip /path/to/Vulnerix-v3.2.1.zip
 cd Vulnerix && sudo bash install.sh
 ```
 
@@ -70,7 +70,7 @@ cd Vulnerix && sudo bash install.sh
 
 ```powershell
 mkdir C:\Vulnerix ; cd C:\Vulnerix
-Expand-Archive C:\path\to\Vulnerix-v3.2.0.zip -DestinationPath C:\Vulnerix
+Expand-Archive C:\path\to\Vulnerix-v3.2.1.zip -DestinationPath C:\Vulnerix
 cd C:\Vulnerix\Vulnerix ; powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -98,7 +98,7 @@ Full details, every installer question, mail setup and file locations: **[Instal
 | [Security notes](docs/security.md) | What is built in and how to harden an internet-facing server |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
 | [Architecture](docs/architecture.md) | How the pieces fit together, project layout |
-| [Release notes](RELEASE_NOTES_v3.2.0.md) · [Changelog](CHANGELOG.md) | What changed in each version |
+| [Release notes](RELEASE_NOTES_v3.2.1.md) · [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Telemetry
 

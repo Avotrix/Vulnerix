@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vulnerix v3.2.0 installer (Linux and Windows).
+"""Vulnerix v3.2.1 installer (Linux and Windows).
 
   Linux:   sudo bash install.sh          (or: sudo python3 install.py)
   Windows: .\\install.ps1                 (PowerShell, or: python install.py)
@@ -13,13 +13,14 @@ re-running is safe and skips what is already done):
    5. starts Supabase and waits until it is healthy
    6. writes Vulnerix .env and installs the Python packages (.venv)
    7. creates the database tables (setup_db.py) and the admin account
-   8. deploys the edge functions
+   8. deploys the edge functions and publishes the agents on this server
    9. builds and starts the web app
   10. schedules the jobs (cron on Linux, Task Scheduler on Windows)
   11. mail (only if you chose to set it up now)
   12. starts the first CVE download in the background and runs check_install.py
 """
 import argparse
+import hashlib
 import re
 import datetime
 import os
@@ -383,7 +384,7 @@ def supabase_env(s):
            "KONG_HTTP_PORT": s["api_port"], "KONG_HTTPS_PORT": s["api_https_port"], "ADDITIONAL_REDIRECT_URLS": s["site_url"],
            "VULNERIX_DB_HOST_PORT": s["db_port"],
            "VULNERIX_INSTALL_ID": env.get("VULNERIX_INSTALL_ID") or vx.new_install_id(),
-           "VULNERIX_VERSION": "3.2.0",
+           "VULNERIX_VERSION": "3.2.1",
            "VULNERIX_INSTALL_DATE": env.get("VULNERIX_INSTALL_DATE") or datetime.date.today().isoformat()}
     if fresh:
         upd["FUNCTIONS_VERIFY_JWT"] = "false"
@@ -391,6 +392,8 @@ def supabase_env(s):
     mail_ready = vx.mail_configured(env) or (s["mail_now"] and s["mail_on"])
     upd["ENABLE_EMAIL_AUTOCONFIRM"] = "false"
     upd["DISABLE_SIGNUP"] = "false" if mail_ready else "true"
+    if mail_ready:  # login codes, signup and reset mails always come from Vulnerix (send-auth-email), in its own look
+        upd["GOTRUE_HOOK_SEND_EMAIL_ENABLED"] = "true"
     if not env.get("SEND_EMAIL_HOOK_SECRET"):
         upd["SEND_EMAIL_HOOK_SECRET"] = vx.supabase_secrets()["SEND_EMAIL_HOOK_SECRET"]
     vx.write_env(vx.SB_ENV, upd)
@@ -494,7 +497,7 @@ def app_env_and_python(s):
         "SCHEDULER_API_URL": f"http://localhost:{s['api_port']}", "ADMIN_EMAIL": s["admin_email"],
         # Same identifier as the one just written to the Supabase .env (install-info reads it from there).
         "VULNERIX_INSTALL_ID": sb.get("VULNERIX_INSTALL_ID", ""),
-        "VULNERIX_VERSION": "3.2.0",
+        "VULNERIX_VERSION": "3.2.1",
         "VULNERIX_INSTALL_DATE": sb.get("VULNERIX_INSTALL_DATE", ""),
         "TELEMETRY_URL": telemetry_url(old_app),
     }, quote=True)
@@ -569,11 +572,91 @@ def functions():
     vx.ok("deployed: " + ", ".join(names))
 
 
+# Agents this installer puts on the server, so Add Asset works for them: folder in download/, version,
+# binary per CPU type (macOS has one universal binary) and the scripts stored next to it.
+BUNDLED_AGENTS = {
+    "linux": {"label": "Linux", "folder": "linux", "version": "1.0.0", "notes": "First Linux agent.",
+              "binaries": {"amd64": "VulnerixAgent-amd64", "arm64": "VulnerixAgent-arm64"}, "scripts": ["install-linux.sh"]},
+    "macos": {"label": "Mac", "folder": "mac", "version": "1.0.1", "notes": "macOS agent (Apple Silicon and Intel).",
+              "binaries": {"": "VulnerixAgent"}, "scripts": ["install.sh", "jamf-install.sh", "uninstall.sh", "README.txt"]},
+}
+
+
+def publish_agent(platform):
+    """Put a bundled agent from download/ into this server's storage and release list. A server that already has
+    this version, or that has signed releases for the platform, is never touched. Problems are only warned
+    about: everything else in Vulnerix works without the agent files."""
+    a = BUNDLED_AGENTS[platform]
+    v, label = a["version"], a["label"]
+    try:
+        if vx.psql(f"select count(*) from public.agent_releases where platform = '{platform}' "
+                   f"and (version = '{v}' or signature <> '');").strip() != "0":
+            vx.ok(f"{label} agent is already published on this server")
+            return
+        listed = vx.read_sha256sums(vx.APP_DIR / "download" / "SHA256SUMS")
+        files = {}
+        for name in [*a["scripts"], *a["binaries"].values()]:
+            data = (vx.APP_DIR / "download" / a["folder"] / name).read_bytes()
+            sha = hashlib.sha256(data).hexdigest()
+            if listed.get(f"{a['folder']}/{name}") != sha:
+                raise RuntimeError(f"download/{a['folder']}/{name} does not match download/SHA256SUMS")
+            files[name] = (data, sha)
+        vx.wait_healthy(["supabase-storage"], 120)
+        for name, (data, _) in files.items():
+            code, body = vx.storage_upload("agent-installers", f"releases/{platform}/{v}/{name}", data)
+            if code != 200:
+                raise RuntimeError(f"upload of {name} failed (HTTP {code}): {body[:200]}")
+
+        # An empty signature means "checksum only": the install scripts then check the SHA-256.
+        def row(name):
+            data, sha = files[name]
+            return f"'releases/{platform}/{v}/{name}', '{sha}', '', {len(data)}"
+        sql = ("BEGIN;\n"
+               "INSERT INTO public.agent_releases (platform, version, storage_path, sha256, signature, size_bytes, notes) "
+               f"VALUES ('{platform}', '{v}', {row(next(iter(a['binaries'].values())))}, '{a['notes']}') "
+               "ON CONFLICT (platform, version) DO NOTHING;\n")
+        per_cpu = [f"('{platform}', '{v}', '{arch}', {row(name)})" for arch, name in a["binaries"].items() if arch]
+        if per_cpu:
+            sql += ("INSERT INTO public.agent_release_files (platform, version, arch, storage_path, sha256, signature, size_bytes) VALUES "
+                    + ", ".join(per_cpu) + " ON CONFLICT (platform, version, arch) DO NOTHING;\n")
+        vx.psql(sql + "COMMIT;")
+        vx.ok(f"{label} agent {v} published (Assets > Add Asset > {label})")
+    except (OSError, RuntimeError) as e:
+        vx.warn(f"the {label} agent could not be published: {e}")
+        vx.info(f"Add Asset > {label} will not work until it is. Run the installer again to retry.")
+
+
+WINDOWS_MSI = "VulnerixAgent-1.0.3.msi"
+
+
+def publish_windows_msi():
+    """Put the Windows MSI into this server's storage, where Add Asset > Windows reads it. An MSI that is already
+    there is never replaced. No release row is added: agents only update themselves to signed releases."""
+    try:
+        if vx.psql("select count(*) from storage.objects where bucket_id = 'agent-installers' and name = 'VulnerixAgent.msi';").strip() != "0":
+            vx.ok("Windows agent is already published on this server")
+            return
+        data = (vx.APP_DIR / "download" / "windows" / WINDOWS_MSI).read_bytes()
+        listed = vx.read_sha256sums(vx.APP_DIR / "download" / "SHA256SUMS")
+        if listed.get(f"windows/{WINDOWS_MSI}") != hashlib.sha256(data).hexdigest():
+            raise RuntimeError(f"download/windows/{WINDOWS_MSI} does not match download/SHA256SUMS")
+        vx.wait_healthy(["supabase-storage"], 120)
+        code, body = vx.storage_upload("agent-installers", "VulnerixAgent.msi", data)
+        if code != 200:
+            raise RuntimeError(f"upload failed (HTTP {code}): {body[:200]}")
+        vx.ok("Windows agent published (Assets > Add Asset > Windows)")
+    except (OSError, RuntimeError) as e:
+        vx.warn(f"the Windows agent could not be published: {e}")
+        vx.info("Use the MSI in download/windows, or run the installer again to retry.")
+
+
 def frontend(s):
     vx.step(9, TOTAL, "Web app (build takes 2-5 minutes)")
     sb = vx.read_env(vx.SB_ENV)
     vx.run(["docker", "build", "-t", vx.FRONTEND_CONTAINER, "--build-arg", f"VITE_SUPABASE_URL={s['api_url']}",
-            "--build-arg", f"VITE_SUPABASE_PUBLISHABLE_KEY={sb['ANON_KEY']}", str(vx.APP_DIR)], capture=True)
+            "--build-arg", f"VITE_SUPABASE_PUBLISHABLE_KEY={sb['ANON_KEY']}",
+            "--build-arg", f"VITE_LOGIN_EMAIL_CODE={'true' if vx.login_email_code(sb) else 'false'}",
+            "--build-arg", f"VITE_DEMO={'true' if vx.public_demo(vx.read_env(vx.APP_ENV)) else 'false'}", str(vx.APP_DIR)], capture=True)
     vx.run(["docker", "rm", "-f", vx.FRONTEND_CONTAINER], check=False, capture=True)
     vx.run(["docker", "run", "-d", "--name", vx.FRONTEND_CONTAINER, "--restart", "unless-stopped",
             "-p", f"{s['web_port']}:80", vx.FRONTEND_CONTAINER], capture=True)
@@ -659,14 +742,14 @@ def first_data_and_check(s):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Install Vulnerix v3.2.0")
+    ap = argparse.ArgumentParser(description="Install Vulnerix v3.2.1")
     ap.add_argument("--site-url"); ap.add_argument("--api-url"); ap.add_argument("--admin-email")
     ap.add_argument("--nvd-key"); ap.add_argument("--nvd-start-year")
     ap.add_argument("--web-port"); ap.add_argument("--api-port")
     ap.add_argument("--mail", action="store_true", help="set up mail during install")
     ap.add_argument("--no-mail", action="store_true", help="do not ask about mail")
     args = ap.parse_args()
-    print("\nVulnerix v3.2.0 installer")
+    print("\nVulnerix v3.2.1 installer")
     print(f"  App folder:      {vx.APP_DIR}")
     print(f"  Supabase folder: {vx.SUPABASE_DIR}")
     check_prereqs()
@@ -677,6 +760,9 @@ def main():
     app_env_and_python(s)
     database(s)
     functions()
+    for platform in BUNDLED_AGENTS:
+        publish_agent(platform)
+    publish_windows_msi()
     frontend(s)
     schedule()
     mail(s)

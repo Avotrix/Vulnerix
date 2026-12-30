@@ -7,10 +7,14 @@ Environment: VX_WEB_URL, VX_API_URL (as this machine reaches them), VX_PUBLIC_AP
 baked into the web app), VX_ADMIN_EMAIL, VX_ADMIN_PASSWORD. Prints PASS / FAIL per check, never secrets.
 Exit code 1 when any check fails.
 """
+import hashlib
 import json
 import os
+import platform
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -43,6 +47,94 @@ def read_env(path):
         if m:
             vals[m.group(1)] = m.group(2).strip().strip('"').strip("'")
     return vals
+
+
+def linux_agent(api, uh):
+    """The whole Add Asset > Linux path: script, download for both CPU types, then a real agent run that enrolls."""
+    base = f"{api}/functions/v1/agent-api"
+    code, script = http(f"{base}/api/agent/v1/install-linux")
+    rec(code == 200 and "verify_agent" in script and "__VX_URL__" not in script, "Linux install command returns the installer", f"HTTP {code}")
+    code, body = http(f"{api}/rest/v1/tenants?select=id&limit=1", headers=uh)
+    tenants = json.loads(body) if code == 200 else []
+    code, body = http(f"{api}/rest/v1/rpc/create_enrollment_token",
+                      {"p_tenant_id": tenants[0]["id"] if tenants else None, "p_label": "smoke test", "p_expires_at": None, "p_max_uses": 1}, headers=uh)
+    token = json.loads(body).get("token", "") if code == 200 else ""
+    rec(bool(token), "enrollment token created", f"HTTP {code}")
+    if not token:
+        return
+    binary = b""
+    for arch in ("amd64", "arm64"):
+        req = urllib.request.Request(f"{base}/api/agent/v1/installer", data=json.dumps({"platform": "linux", "arch": arch}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data, want, note = r.read(), r.headers.get("x-vulnerix-sha256"), f"HTTP {r.status}, version {r.headers.get('x-vulnerix-version')}"
+        except Exception as e:
+            data, want, note = b"", "", str(e)
+        rec(bool(data) and hashlib.sha256(data).hexdigest() == want, f"Linux agent downloads with the right checksum ({arch})", note)
+        if arch == "amd64":
+            binary = data
+    if platform.machine() not in ("x86_64", "AMD64") or not binary:
+        return
+    # The agent only runs as root, which this user is not: run it in a throwaway container (the web app's
+    # image, already on this host). Nothing is installed on the host itself.
+    script = ("mkdir -p /tmp/vx/etc/vulnerix/agent /tmp/vx/var/log/vulnerix && cat > /tmp/vx/etc/vulnerix/agent/config.json && "
+              "VX_ROOT=/tmp/vx /VulnerixAgent -once; echo exit code $?; tail -n 4 /tmp/vx/var/log/vulnerix/agent.log")
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp, "VulnerixAgent")
+        exe.write_bytes(binary)
+        exe.chmod(0o755)
+        try:
+            r = subprocess.run(["docker", "run", "--rm", "-i", "--network", "host", "-v", f"{exe}:/VulnerixAgent:ro",
+                                "--entrypoint", "sh", "vulnerix-frontend", "-c", script],
+                               input=json.dumps({"serverUrl": base, "enrollToken": token, "allowInsecureHttp": True}),
+                               capture_output=True, text=True, timeout=180)
+            note = re.sub(r"vx_(enr|agt)_[\w-]+", r"vx_\1_***", " | ".join((r.stdout + r.stderr).split("\n")))[-600:]
+        except subprocess.TimeoutExpired:
+            note = "timed out"
+    code, body = http(f"{api}/rest/v1/agents?select=os_name,agent_version,last_inventory_at", headers=uh)
+    rows = [a for a in json.loads(body) if a.get("agent_version") == "1.0.0"] if code == 200 else []
+    rec(bool(rows), "Linux agent enrolls and appears under Assets", f"{note}, HTTP {code}, {rows[0] if rows else body[:200]}")
+
+
+def mac_agent(api, uh):
+    """Add Asset > Mac builds its zip in the browser from these files, read as the signed-in user."""
+    code, body = http(f"{api}/rest/v1/rpc/agent_latest_release", {"p_platform": "macos"}, headers=uh)
+    rel = (json.loads(body) if code == 200 else None) or {}
+    rec(bool(rel), "Mac agent is published", f"HTTP {code}, version {rel.get('version', '?')}")
+    if not rel:
+        return
+    folder, binary = rel["storage_path"].rsplit("/", 1)
+    bad = []
+    for name in (binary, "install.sh", "jamf-install.sh", "uninstall.sh", "README.txt"):
+        req = urllib.request.Request(f"{api}/storage/v1/object/authenticated/agent-installers/{folder}/{name}", headers=uh)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = r.read()
+        except Exception as e:
+            bad.append(f"{name}: {e}")
+            continue
+        if not data or (name == binary and hashlib.sha256(data).hexdigest() != rel["sha256"]):
+            bad.append(f"{name}: wrong content")
+    rec(not bad, "Mac install files download with the right checksum", "; ".join(bad) or "5 files")
+
+
+def windows_agent(api, uh):
+    """Add Asset > Windows asks for a signed link to the MSI, then downloads it."""
+    code, body = http(f"{api}/storage/v1/object/sign/agent-installers/VulnerixAgent.msi", {"expiresIn": 60}, headers=uh)
+    link = json.loads(body).get("signedURL", "") if code == 200 else ""
+    want = ""
+    for line in (Path(__file__).resolve().parents[2] / "download" / "SHA256SUMS").read_text().splitlines():
+        if line.endswith(".msi"):
+            want = line.split()[0]
+    got = ""
+    if link:
+        try:
+            with urllib.request.urlopen(f"{api}/storage/v1{link}", timeout=120) as r:
+                got = hashlib.sha256(r.read()).hexdigest()
+        except Exception as e:
+            got = str(e)
+    rec(bool(want) and got == want, "Windows MSI downloads with the right checksum", f"HTTP {code}")
 
 
 def main():
@@ -108,6 +200,12 @@ def main():
         rec(code == 200, "edge function install-info answers a logged-in user", f"HTTP {code}, version {ver or '?'}")
         code, _ = http(f"{api}/rest/v1/nvd_cves?select=cve_id&limit=1", headers=uh)
         rec(code == 200, "CVE table readable by a logged-in user", f"HTTP {code}")
+        code, body = http(f"{api}/rest/v1/rpc/profile_plan_usage", {}, headers=uh)
+        limit = json.loads(body).get("asset_limit") if code == 200 else None
+        rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
+        linux_agent(api, uh)
+        mac_agent(api, uh)
+        windows_agent(api, uh)
 
     fails = results.count(False)
     print(f"\n  {results.count(True)} passed, {fails} failed")

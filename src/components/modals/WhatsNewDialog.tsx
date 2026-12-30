@@ -74,7 +74,7 @@ export default function WhatsNewDialog({ open, onOpenChange, installed, hostname
                   <li>Within about 5 minutes this page shows the new version. The PC keeps its history; no token is needed.</li>
                 </ol>
                 {canSelfUpdate(installed) && <p className="text-xs text-muted-foreground">This PC can also receive updates automatically.</p>}
-                <Button size="sm" onClick={download} disabled={downloading}>
+                <Button data-demo-lock size="sm" onClick={download} disabled={downloading}>
                   {downloading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}Download {latest}
                 </Button>
               </div>

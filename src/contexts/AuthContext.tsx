@@ -2,12 +2,19 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
+// Set by install.py from LOGIN_EMAIL_CODE in the Supabase .env: every login then also needs a 6-digit code sent by email.
+const LOGIN_EMAIL_CODE = import.meta.env.VITE_LOGIN_EMAIL_CODE === 'true';
+
+// Mails the owner of the account about this sign-in. Not awaited: if it fails, the scheduler sends the mail within minutes.
+const announceSignIn = () => { supabase.functions.invoke('login-alert', { body: {} }).catch(() => undefined); };
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string; needsCode?: boolean }>;
+  verifyLoginCode: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
   register: (email: string, password: string, name: string, organization: string) => Promise<{ success: boolean; error?: string; needsCode?: boolean }>;
   verifySignupCode: (email: string, code: string, organization: string) => Promise<{ success: boolean; error?: string }>;
   resendSignupCode: (email: string) => Promise<{ success: boolean; error?: string }>;
@@ -86,8 +93,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string; needsCode?: boolean }> => {
     try {
+      if (LOGIN_EMAIL_CODE) {
+        // login-otp checks the password on the server and mails the code.
+        const { data, error } = await supabase.functions.invoke('login-otp', { body: { email, password } });
+        if (error) return { success: false, error: 'Login failed. Please try again.' };
+        if (data?.error) return { success: false, error: data.error };
+        if (data?.otp) return { success: true, needsCode: true };
+        if (data?.session?.access_token && data?.session?.refresh_token) {
+          // Emergency admin login while the mail service is down.
+          const { error: sessionError } = await supabase.auth.setSession(data.session);
+          if (sessionError) return { success: false, error: sessionError.message };
+          announceSignIn();
+          return { success: true };
+        }
+        return { success: false, error: 'Login failed. Please try again.' };
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password
@@ -97,10 +120,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return { success: false, error: error.message };
       }
 
+      announceSignIn();
       return { success: true };
     } catch (error) {
       return { success: false, error: 'An unexpected error occurred' };
     }
+  };
+
+  const verifyLoginCode = async (email: string, code: string): Promise<{ success: boolean; error?: string }> => {
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'email' });
+    if (error || !data.session) {
+      return { success: false, error: 'The code is wrong or has expired. Request a new code.' };
+    }
+    announceSignIn();
+    return { success: true };
   };
 
   const register = async (
@@ -154,6 +187,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (error || !data.user) {
       return { success: false, error: 'The code is wrong or has expired. Request a new code.' };
     }
+    announceSignIn();
     await supabase.from('user_settings').insert({
       email_id: email,
       org_name: organization,
@@ -214,6 +248,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         isAuthenticated: !!session,
         isLoading,
         login,
+        verifyLoginCode,
         register,
         logout,
         resetPassword,

@@ -48,7 +48,7 @@ export default function Pricing() {
               {p.id === "free" ? (
                 <Button variant="outline" className="mt-6" disabled>{current.has("free") ? "Your current plan" : "Free"}</Button>
               ) : (
-                <Button variant={p.id === "basic" ? "accent" : "default"} className="mt-6" onClick={() => setRequest({ plan: p.id, org: orgFor(p.id) })}>
+                <Button variant={p.id === "basic" ? "accent" : "default"} className="mt-6" data-demo-lock onClick={() => setRequest({ plan: p.id, org: orgFor(p.id) })}>
                   Upgrade to {p.name}
                 </Button>
               )}
@@ -61,7 +61,7 @@ export default function Pricing() {
             <h3 className="font-semibold">Need more than 100 assets?</h3>
             <p className="text-sm text-muted-foreground">Get a custom plan. Reach out to us at {SUPPORT_EMAIL}.</p>
           </div>
-          <Button onClick={() => setRequest({ plan: "custom", org: usage[0]?.tenant_name })}>Contact us</Button>
+          <Button data-demo-lock onClick={() => setRequest({ plan: "custom", org: usage[0]?.tenant_name })}>Contact us</Button>
         </div>
       </div>
       <PlanRequestDialog open={!!request} onOpenChange={(o) => { if (!o) setRequest(null); }} plan={request?.plan} organization={request?.org} />

@@ -195,14 +195,14 @@ const RoleManagement = () => {
                 key={role.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
+                className="flex flex-wrap items-center justify-between gap-2 p-3 bg-muted/30 rounded-lg"
               >
                 <div className="flex items-center gap-3">
                   <div className="h-8 w-8 rounded-full bg-accent/10 flex items-center justify-center">
                     <Shield className="h-4 w-4 text-accent" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-foreground">{role.email}</p>
+                    <p className="text-sm font-medium text-foreground break-all">{role.email}</p>
                     <p className="text-xs text-muted-foreground">
                       Admin since {new Date(role.created_at).toLocaleDateString()}
                     </p>
@@ -239,7 +239,7 @@ const RoleManagement = () => {
               {roleAudit.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
+                  className="flex flex-wrap items-center justify-between gap-2 p-3 bg-muted/30 rounded-lg"
                 >
                   <div className="flex items-center gap-3">
                     <Clock className="h-4 w-4 text-muted-foreground" />

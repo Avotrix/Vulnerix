@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAdmin } from "@/contexts/AdminContext";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +26,7 @@ const AdminPanel = () => {
   const { isAdminAuthenticated, isAdminLoading } = useAdmin();
   const { toast } = useToast();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const currentTab = searchParams.get('tab') || 'dashboard';
 
@@ -82,14 +85,24 @@ const AdminPanel = () => {
       <AdminSidebar 
         collapsed={sidebarCollapsed} 
         onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
+        mobileOpen={mobileMenuOpen}
+        onMobileOpenChange={setMobileMenuOpen}
       />
+
+      {/* Phones: top bar with the menu button */}
+      <header className="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center gap-2 bg-card border-b border-border">
+        <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(true)} aria-label="Open admin menu">
+          <Menu className="h-6 w-6" />
+        </Button>
+        <span className="font-display font-bold text-foreground">Admin</span>
+      </header>
       
       {/* Main Content */}
       <main className={cn(
         "transition-all duration-300 min-h-screen",
-        sidebarCollapsed ? "ml-16" : "ml-64"
+        sidebarCollapsed ? "md:ml-16" : "md:ml-64"
       )}>
-        <div className="p-8">
+        <div className="p-4 md:p-8">
           <motion.div
             key={currentTab}
             initial={{ opacity: 0, y: 10 }}

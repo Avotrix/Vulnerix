@@ -2,7 +2,7 @@ import { ReactNode, useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { 
   LayoutDashboard, FileText, Package, Settings, 
-  LogOut, User, ChevronDown, Bell, Phone, Shield, Trash2, Monitor, Building2
+  LogOut, User, ChevronDown, Bell, Phone, Shield, Trash2, Monitor, Building2, Menu
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,11 +20,19 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Advisory } from "@/lib/mockData";
 import { SeverityBadge } from "@/components/ui/severity-badge";
 import vulnerixLogo from "@/assets/vulnerix-logo.png";
 import { supabase } from "@/integrations/supabase/client";
+import { APP_VERSION } from '@/lib/version';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -94,13 +102,14 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { isAdminAuthenticated } = useAdmin();
+  const { isAdminAuthenticated, canUseAssets } = useAdmin();
   
   const [notifications, setNotifications] = useState<Advisory[]>([]);
   const [allNotificationIds, setAllNotificationIds] = useState<string[]>([]);
   const [notificationCount, setNotificationCount] = useState(0);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const userName = user?.user_metadata?.name || user?.email?.split('@')[0] || 'User';
   const userOrg = user?.user_metadata?.organization || 'Organization';
@@ -234,8 +243,10 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
     { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
     { icon: FileText, label: 'Advisories', path: '/advisories' },
     { icon: Package, label: 'Tech Stack', path: '/tech-stack' },
-    { icon: Monitor, label: 'Assets', path: '/assets' },
-    { icon: Building2, label: 'Clients', path: '/clients' },
+    ...(canUseAssets ? [
+      { icon: Monitor, label: 'Assets', path: '/assets' },
+      { icon: Building2, label: 'Clients', path: '/clients' },
+    ] : []),
     { icon: Phone, label: 'Contact', path: '/contact' },
   ];
 
@@ -247,20 +258,55 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="fixed top-0 left-0 right-0 z-50 bg-background border-b border-border">
-        <div className="h-16 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-8">
+        <div className="h-16 px-4 sm:px-6 flex items-center justify-between">
+          <div className="flex items-center gap-2 lg:gap-8">
+            {/* Phones and tablets: the menu bar does not fit, so it opens from this button. */}
+            <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 max-w-[85vw] p-0 flex flex-col gap-0">
+                <div className="h-16 shrink-0 px-4 flex items-center gap-2 border-b border-border">
+                  <img src={vulnerixLogo} alt="" className="h-9 w-9" />
+                  <SheetTitle className="text-xl font-display font-bold text-navy">Vulnerix</SheetTitle>
+                  <SheetDescription className="sr-only">Main menu</SheetDescription>
+                </div>
+                <nav aria-label="Main menu" className="flex-1 overflow-y-auto p-3 space-y-1">
+                  {navItems.map((item) => (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setIsMenuOpen(false)}
+                      aria-current={location.pathname === item.path ? 'page' : undefined}
+                      className={cn(
+                        "flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium transition-colors",
+                        location.pathname === item.path
+                          ? "bg-accent/10 text-accent"
+                          : "text-foreground hover:bg-muted"
+                      )}
+                    >
+                      <item.icon className="h-5 w-5" />
+                      {item.label}
+                    </Link>
+                  ))}
+                </nav>
+              </SheetContent>
+            </Sheet>
+
             <Link to="/dashboard" className="flex items-center gap-2">
               <img src={vulnerixLogo} alt="Vulnerix Logo" className="h-10 w-10" />
               <span className="text-xl font-display font-bold text-navy">Vulnerix</span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-1">
               {navItems.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
                   className={cn(
-                    "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                    "flex items-center gap-2 px-3 xl:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors",
                     location.pathname === item.path
                       ? "bg-accent/10 text-accent"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -273,10 +319,10 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
             </nav>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1 sm:gap-4">
             <Popover open={isNotificationOpen} onOpenChange={setIsNotificationOpen}>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
+                <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
                   <Bell className="h-5 w-5 text-muted-foreground" />
                   {notificationCount > 0 && (
                     <span className="absolute top-1 right-1 h-4 w-4 bg-severity-critical rounded-full flex items-center justify-center text-[10px] text-white font-bold">
@@ -285,7 +331,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 p-0 bg-card">
+              <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0 bg-card">
                 <div className="flex items-center justify-between p-4 border-b border-border">
                   <h3 className="font-semibold text-foreground">Notifications</h3>
                   <div className="flex items-center gap-2">
@@ -374,13 +420,13 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="flex items-center gap-2">
+                <Button variant="ghost" className="flex items-center gap-2 px-2 sm:px-4" aria-label="Account menu">
                   <div className="h-8 w-8 rounded-full bg-accent/10 flex items-center justify-center">
                     <User className="h-4 w-4 text-accent" />
                   </div>
-                  <div className="hidden sm:block text-left">
-                    <div className="text-sm font-medium">{userName}</div>
-                    <div className="text-xs text-muted-foreground">{userOrg}</div>
+                  <div className="hidden sm:block lg:hidden xl:block max-w-[180px] text-left">
+                    <div className="text-sm font-medium truncate">{userName}</div>
+                    <div className="text-xs text-muted-foreground truncate">{userOrg}</div>
                   </div>
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </Button>
@@ -418,10 +464,13 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="container mx-auto px-6 py-8"
+          className="container mx-auto px-4 sm:px-6 py-6 sm:py-8"
         >
           {children}
         </motion.div>
+        <footer className="container mx-auto px-6 pb-6 text-center text-xs text-muted-foreground">
+          Vulnerix v{APP_VERSION}
+        </footer>
       </main>
     </div>
   );

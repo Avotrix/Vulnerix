@@ -10,12 +10,13 @@ import { useToast } from "@/hooks/use-toast";
 import vulnerixLogo from "@/assets/vulnerix-logo.png";
 import ForgotPasswordModal from "@/components/modals/ForgotPasswordModal";
 import PasswordStrengthIndicator from "@/components/PasswordStrengthIndicator";
+import { DEMO_ENABLED, enterDemo } from "@/demo/mode";
 import { validatePassword, PasswordRuleStatus } from "@/utils/passwordValidator";
 
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { login, register, verifySignupCode, resendSignupCode } = useAuth();
+  const { login, verifyLoginCode, register, verifySignupCode, resendSignupCode } = useAuth();
   const { toast } = useToast();
   
   const [isLogin, setIsLogin] = useState(searchParams.get('mode') !== 'register');
@@ -24,6 +25,7 @@ const AuthPage = () => {
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [pendingMode, setPendingMode] = useState<'signup' | 'login'>('signup');
   
   const [formData, setFormData] = useState({
     email: '',
@@ -66,13 +68,19 @@ const AuthPage = () => {
     try {
       if (isLogin) {
         const result = await login(formData.email, formData.password);
-        if (result.success) {
+        if (result.success && result.needsCode) {
+          setPendingMode('login');
+          setCode('');
+          setPendingEmail(formData.email);
+          toast({ title: "Check your email", description: "We sent a 6-digit login code to your email." });
+        } else if (result.success) {
           toast({
             title: "Welcome back!",
             description: "You've successfully logged in.",
           });
           navigate('/dashboard');
         } else if ((result.error || '').toLowerCase().includes('not confirmed')) {
+          setPendingMode('signup');
           setPendingEmail(formData.email);
           toast({ title: "Verify your email", description: "Enter the 6-digit code we sent, or request a new one." });
         } else {
@@ -112,6 +120,7 @@ const AuthPage = () => {
         );
         
         if (result.success && result.needsCode) {
+          setPendingMode('signup');
           setPendingEmail(formData.email);
           toast({ title: "Check your email", description: "We sent a 6-digit code to verify your email." });
         } else if (result.success) {
@@ -146,10 +155,14 @@ const AuthPage = () => {
       return;
     }
     setIsLoading(true);
-    const r = await verifySignupCode(pendingEmail, code, formData.organization);
+    const r = pendingMode === 'login'
+      ? await verifyLoginCode(pendingEmail, code)
+      : await verifySignupCode(pendingEmail, code, formData.organization);
     setIsLoading(false);
     if (r.success) {
-      toast({ title: "Email verified", description: "Welcome to Vulnerix. Let's secure your stack." });
+      toast(pendingMode === 'login'
+        ? { title: "Welcome back!", description: "You've successfully logged in." }
+        : { title: "Email verified", description: "Welcome to Vulnerix. Let's secure your stack." });
       navigate('/dashboard');
     } else {
       toast({ title: "Verification failed", description: r.error, variant: "destructive" });
@@ -158,6 +171,13 @@ const AuthPage = () => {
 
   const handleResend = async () => {
     if (!pendingEmail) return;
+    if (pendingMode === 'login') {
+      const l = await login(pendingEmail, formData.password);
+      toast(l.success && l.needsCode
+        ? { title: "Code sent", description: "A new 6-digit code is on its way." }
+        : { title: "Could not send a new code", description: l.error || "Please go back and log in again.", variant: "destructive" });
+      return;
+    }
     const r = await resendSignupCode(pendingEmail);
     toast(r.success
       ? { title: "Code sent", description: "A new 6-digit code is on its way." }
@@ -172,7 +192,7 @@ const AuthPage = () => {
             <img src={vulnerixLogo} alt="Vulnerix Logo" className="h-10 w-10" />
             <span className="text-2xl font-display font-bold text-foreground">Vulnerix</span>
           </div>
-          <h1 className="text-2xl font-display font-bold text-foreground">Verify your email</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">{pendingMode === 'login' ? 'Enter your login code' : 'Verify your email'}</h1>
           <p className="text-muted-foreground">Enter the 6-digit code sent to {pendingEmail}. It is valid for 10 minutes.</p>
           <div className="space-y-2">
             <Label htmlFor="code">Verification code</Label>
@@ -340,6 +360,15 @@ const AuthPage = () => {
                 </button>
               </p>
             </div>
+
+            {DEMO_ENABLED && (
+              <div className="mt-6 pt-6 border-t border-border text-center">
+                <Button type="button" variant="outline" size="lg" className="w-full" onClick={enterDemo}>
+                  Try the live demo
+                </Button>
+                <p className="mt-2 text-xs text-muted-foreground">No account needed. View only, with sample data.</p>
+              </div>
+            )}
           </motion.div>
         </div>
       </div>

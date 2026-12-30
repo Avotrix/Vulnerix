@@ -7,6 +7,7 @@ import {
   affectedRangeHit,
   compareVersions,
   cpeVendorProductMatches,
+  dedupeResults,
   isVersionAffected,
   isWildcardMatch,
   parseCpe,
@@ -231,5 +232,30 @@ describe("affected block (CNA data)", () => {
     expect(affectedEval(aff, keys, "3.0", "vendor@example.com")).toEqual({ present: true, hit: true, own: true });
     expect(affectedEval(aff, keys, "3.2", "someone-else")).toEqual({ present: true, hit: false, own: false });
     expect(affectedEval(aff, new Set(["a|b"]), "3.0", null)).toEqual({ present: false, hit: false, own: false });
+  });
+});
+
+describe("dedupeResults", () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    email_id: "a@example.test", vendor: "apache", product_name: "tomcat", version: "9.0.97",
+    cve_match: "CVE-2025-24813", source: "cert_in", cert_in: "CIVN-2025-0050", ...over,
+  });
+
+  it("keeps one row, from the newest advisory, when two advisories list the same CVE", () => {
+    const newer = row({ cert_in: "CIVN-2025-0120" });
+    expect(dedupeResults([row(), newer])).toEqual([newer]);
+    expect(dedupeResults([newer, row()])).toEqual([newer]);
+  });
+
+  it("keeps the first row when one account lists the product under two organisations", () => {
+    const nvd = { source: "nvd", cert_in: null };
+    const rows = [row({ ...nvd, org_name: "one" }), row({ ...nvd, org_name: "two" })];
+    expect(dedupeResults(rows)).toEqual([rows[0]]);
+  });
+
+  it("keeps rows that differ in CVE, source, version or account", () => {
+    const rows = [row(), row({ cve_match: "CVE-2025-31650" }), row({ source: "nvd", cert_in: null }),
+      row({ version: "9.0.98" }), row({ email_id: "b@example.test" })];
+    expect(dedupeResults(rows)).toEqual(rows);
   });
 });

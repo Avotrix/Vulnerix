@@ -6,6 +6,28 @@
 - **Exploit labels.** The Advisories page and the asset pages show "Known exploited" and the exploit chance next to each CVE. Asset pages list known-exploited CVEs first.
 - **New daily download.** The scheduler starts `threat_intel.py`, which downloads two public files from `cisa.gov` and `empiricalsecurity.com`, or from `raw.githubusercontent.com` if those fail. Nothing about your install is sent. Set `THREAT_INTEL="off"` in `.env` to turn it off.
 - **Upgrading:** run the installer again. The migration `20261228000000_threat_intel.sql` only adds new tables and functions, about 50 MB with data. Matching, alerts and emails are unchanged.
+- **Public demo (optional):** with `VITE_DEMO="true"` in `.env`, the landing and sign-in pages get a "Try Live Demo" button, and `/demo` opens the app without an account. It runs on sample data in the visitor's browser, is view only, and never contacts your server. Off by default. See docs/demo.md.
+- **Sign-in alerts:** after every sign-in the account owner gets an email with the date and time, device, browser, approximate location and IP address. On by default once mail is set up; `LOGIN_ALERTS=false` turns it off. The location is looked up on your own server, no IP address is sent out. See docs/security.md.
+- **One look for all mails:** every mail (codes, password reset, alerts, digests, advisories, contact form) now has the Vulnerix logo, "by Avotrix" and an Avotrix footer.
+- **Security: Assets and Clients are now for admins only.** Before, every signed-in account could see and change the PCs and clients of the whole installation. If your accounts all belong to one team, you can open the section again, see docs/security.md.
+- **Safer upgrades:** if some database objects belong to another database user, the installer now stops before it changes anything and shows how to fix it. Before, the update stopped halfway.
+- **Login by emailed code (optional):** with `LOGIN_EMAIL_CODE=true` every login also needs a 6-digit code sent by email. Off by default. It needs a reverse proxy rule, see docs/security.md.
+- **Tech Stack export:** a new Export button downloads your full tech stack as CSV or Excel, in the same columns as the upload template.
+- **Alert mails:** advisories that are newly matched to your products now count as new, even if the CVE itself is older than 7 days. A failed "all clear" mail is tried again on the next run.
+- **Works on phones and tablets:** the main menu (Dashboard, Advisories, Tech Stack, Assets, Clients, Contact) was missing on small screens. It now opens from a menu button at the top left. The Tech Stack list, which looked empty on a phone, and the other pages, dialogs and the admin panel now fit the screen.
+- **Contact page:** it now shows the real Avotrix email, phone numbers and offices instead of placeholder text.
+- **Version in the web app:** the version you are running is shown at the bottom of every page after you sign in.
+- **Fixed: CVE matching stopped for some products, for example Apache Tomcat.** It happened when two CERT-In advisories listed the same CVE, or when one account had the same product under two organisations. The CVE is now saved once, with the newest advisory.
+
+## v3.2.1 (December 2026)
+
+Vulnerix v3.2.1 raises the Free plan to 25 assets and makes the Mac and Windows agents downloadable from a new server.
+
+- **Free plan: 25 assets** (was 10), in total across all clients. Existing Free installs get the new limit after upgrading. Basic (50) and Advance (100) are unchanged.
+- **Mac agent:** on a new server, **Add Asset > Mac** showed "Mac agent not published yet". The installer now puts the Mac agent on your server, so the download works right after an install or upgrade. Servers that already have signed Mac releases are left as they are.
+- **Windows agent:** **Add Asset > Windows** showed "MSI not uploaded yet" on a new server. The installer now uploads the MSI, unless the server already has one.
+- **Fixed: upgrading from v2.0 or older, or from a database set up without the installer, lost the CVE match results and stopped.** Those databases have no record of earlier changes, so the installer ran the old ones again. It now checks which changes are already in the database and skips them. If an earlier upgrade stopped this way, run the installer from this release: it continues where it stopped, and the next CVE matching run builds the match results again.
+- **Upgrading from v3.0.x or earlier:** Python 3.10 or newer is required since v3.1.0. See [docs/upgrade.md](docs/upgrade.md).
 
 ## v3.2.0 (December 2026)
 
@@ -13,6 +35,7 @@ Vulnerix v3.2 adds the Linux agent.
 
 - **Agents in this release:** Windows, macOS and Linux. Add Asset offers only these operating systems, and the server refuses enrollment from any other.
 - **Linux agent 1.0.0:** add a Linux machine from **Assets > Add Asset > Linux**. The agent for 64-bit Intel/AMD (`amd64`) and ARM (`arm64`) machines and its install script are in `download/linux/`. It reports the packages installed with dpkg, rpm or pacman, and snap and flatpak packages.
+- **Installing the Linux agent:** the installer puts the Linux agent on your server, so the command in **Add Asset > Linux** works right after an install or upgrade.
 - **Linux package names matched to NVD:** 99 reviewed mappings from Debian and Ubuntu package names to NVD products, for example `libssl3t64` to OpenSSL, `libc6` to glibc and `libcurl4t64` to curl. They are added by the migration `20261224000000_linux_package_aliases.sql` and can be changed by an admin like any other software alias.
 - **Known limitation:** Linux distributions fix security issues without changing the upstream version (for example OpenSSL `3.0.13-0ubuntu3.18` on Ubuntu 24.04). NVD only knows upstream versions, so a Linux asset can list CVEs that the distribution has already patched. Check the distribution's security tracker before acting on a Linux result.
 - **Agent installers:** the latest version of each supported agent is in the `download/` folder, with checksums in `download/SHA256SUMS`.

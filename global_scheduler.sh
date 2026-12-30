@@ -24,6 +24,8 @@ mkdir -p "$PROJECT_DIR/logs"
 # - Exploit data for "Fix these first" (threat_intel.py): known-exploited CVEs and exploit chances. Exits at
 #   once unless an update is due (about once a day). Turn it off: set THREAT_INTEL="off" in .env.
 ( cd "$PROJECT_DIR" && "$PY" threat_intel.py >> "$PROJECT_DIR/logs/threat_intel.log" 2>&1 ) </dev/null &
+# - Places for the sign-in alert mails: loads the free DB-IP file once a month (ip_locations.py), in the background.
+( cd "$PROJECT_DIR" && "$PY" ip_locations.py >> "$PROJECT_DIR/logs/ip_locations.log" 2>&1 ) </dev/null &
 
 SRK=$(docker exec supabase-edge-functions sh -c 'printf %s "$SUPABASE_SERVICE_ROLE_KEY"' 2>/dev/null)
 
@@ -59,6 +61,10 @@ if [ -n "$SRK" ]; then
     -H "Authorization: Bearer $SRK" -H "Content-Type: application/json" \
     -d '{"trigger":"scheduled"}')
   echo "$(date) global_scheduler[digest]: $RESP"
+  # Sign-in alert mails that were not sent right after the sign-in.
+  RESP=$(curl -s -m 60 -X POST "$BASE_URL/functions/v1/login-alert" \
+    -H "Authorization: Bearer $SRK" -H "Content-Type: application/json" -d '{}')
+  echo "$(date) global_scheduler[login-alert]: $RESP"
 else
   echo "$(date) global_scheduler[digest]: no service role key, skipped"
 fi

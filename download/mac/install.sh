@@ -153,7 +153,7 @@ download_agent() {
   VX_VERSION="$(grep -i '^x-vulnerix-version:' "$h" | tail -1 | cut -d: -f2- | tr -d ' \r')"
   VX_SHA256="$(grep -i '^x-vulnerix-sha256:' "$h" | tail -1 | cut -d: -f2- | tr -d ' \r')"
   VX_SIGNATURE="$(grep -i '^x-vulnerix-signature:' "$h" | tail -1 | cut -d: -f2- | tr -d ' \r')"
-  [ -n "$VX_VERSION" ] && [ -n "$VX_SHA256" ] && [ -n "$VX_SIGNATURE" ]
+  [ -n "$VX_VERSION" ] && [ -n "$VX_SHA256" ]
 }
 
 : > "$RES"

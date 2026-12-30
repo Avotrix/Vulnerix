@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Package, Search, Edit2, Trash2, Mail, Plus, Upload, Loader2
+  Package, Search, Edit2, Trash2, Mail, Plus, Upload, Loader2, Download
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTechStacks, useUserSettings } from "@/hooks/useSupabaseData";
@@ -97,6 +103,51 @@ const TechStack = () => {
   // Set only when the conflict originated from editing an existing row.
   const [pendingEditId, setPendingEditId] = useState<string | null>(null);
   const [pendingEditData, setPendingEditData] = useState<any | null>(null);
+
+  // Export the full tech stack (all rows, ignoring search) in the same
+  // columns as the upload template so the file can be re-uploaded.
+  const handleExport = async (format: "csv" | "xlsx") => {
+    if (techStacks.length === 0) {
+      toast({ title: "Nothing to export", description: "Your tech stack is empty." });
+      return;
+    }
+    const headers = ["organization", "vendor", "product", "version", "email_to", "uploaded_at"];
+    const rows = techStacks.map(s => [
+      s.organization || "",
+      s.vendorName || "",
+      s.productName || "",
+      s.productVersion || "",
+      s.emailList || s.emailId || "",
+      s.uploadedAt || "",
+    ]);
+    const date = new Date().toISOString().slice(0, 10);
+    let blob: Blob;
+    if (format === "csv") {
+      // Quote every cell; prefix formula-like values to block CSV injection.
+      const cell = (v: string) => {
+        const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+      const csv = [headers, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+      blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    } else {
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet("Tech Stack");
+      ws.columns = headers.map(h => ({ header: h, key: h, width: h === "email_to" ? 50 : 22 }));
+      rows.forEach(r => ws.addRow(r));
+      ws.getRow(1).font = { bold: true };
+      const buffer = await workbook.xlsx.writeBuffer();
+      blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tech_stack_${date}.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Export ready", description: `${techStacks.length} products exported as ${format.toUpperCase()}.` });
+  };
 
   const filteredStacks = techStacks.filter(stack => 
     stack.vendorName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -347,12 +398,24 @@ const TechStack = () => {
               {techStacks.length} products in your tech stack
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" onClick={() => setIsManualModalOpen(true)}>
+          <div className="flex flex-wrap items-center gap-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleExport("csv")}>CSV (.csv)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport("xlsx")}>Excel (.xlsx)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button data-demo-lock variant="outline" onClick={() => setIsManualModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Manually
             </Button>
-            <Button variant="accent" onClick={() => setIsUploadModalOpen(true)}>
+            <Button data-demo-lock variant="accent" onClick={() => setIsUploadModalOpen(true)}>
               <Upload className="h-4 w-4 mr-2" />
               Upload File
             </Button>
@@ -380,22 +443,23 @@ const TechStack = () => {
             <table className="w-full">
               <thead className="bg-muted/50 border-b border-border">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Organization
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Vendor
+                  <th className="px-4 md:px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    <span className="md:hidden">Product</span>
+                    <span className="hidden md:inline">Vendor</span>
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Product Name
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Version
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Email ID
                   </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <th className="px-4 md:px-6 py-4 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -404,41 +468,52 @@ const TechStack = () => {
                 {filteredStacks.map((stack) => (
                   <tr key={stack.id} className="hover:bg-muted/30 transition-colors">
                     {/* Organization */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span className="font-medium text-foreground">{stack.organization || '-'}</span>
                     </td>
                     
-                    {/* Vendor */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                    {/* Vendor. On phones this cell also carries the columns that do not fit. */}
+                    <td className="px-4 md:px-6 py-4">
+                      <div className="flex items-start md:items-center gap-3">
+                        <div className="h-8 w-8 shrink-0 rounded-lg bg-accent/10 flex items-center justify-center">
                           <Package className="h-4 w-4 text-accent" />
                         </div>
-                        <span className="font-medium">{stack.vendorName}</span>
+                        <span className="hidden md:inline font-medium">{stack.vendorName}</span>
+                        <div className="md:hidden min-w-0 space-y-1 text-sm">
+                          <div className="font-medium text-foreground break-words [overflow-wrap:anywhere]">
+                            {stack.vendorName} {stack.productName}
+                          </div>
+                          <div>
+                            <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">{stack.productVersion}</span>
+                          </div>
+                          <div className="text-muted-foreground">{stack.organization || '-'}</div>
+                          <EmailDisplay emailList={stack.emailList || stack.emailId} />
+                        </div>
                       </div>
                     </td>
                     
                     {/* Product Name */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span>{stack.productName}</span>
                     </td>
                     
                     {/* Version */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4">
                       <span className="font-mono text-sm bg-muted px-2 py-1 rounded">
                         {stack.productVersion}
                       </span>
                     </td>
                     
                     {/* Email */}
-                    <td className="px-6 py-4">
+                    <td className="hidden md:table-cell px-6 py-4 min-w-[220px]">
                       <EmailDisplay emailList={stack.emailList || stack.emailId} />
                     </td>
                     
                     {/* Actions */}
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-2 md:px-6 py-4 text-right align-top md:align-middle">
+                      <div className="flex items-center justify-end gap-0 md:gap-2">
                         <Button
+                          data-demo-lock
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(stack)}
@@ -449,6 +524,7 @@ const TechStack = () => {
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
+                              data-demo-lock
                               variant="ghost"
                               size="sm"
                               className="text-destructive hover:text-destructive"
@@ -492,11 +568,11 @@ const TechStack = () => {
               </p>
               {!searchQuery && (
                 <div className="flex items-center justify-center gap-3">
-                  <Button variant="outline" onClick={() => setIsManualModalOpen(true)}>
+                  <Button data-demo-lock variant="outline" onClick={() => setIsManualModalOpen(true)}>
                     <Plus className="h-4 w-4 mr-2" />
                     Add Manually
                   </Button>
-                  <Button variant="accent" onClick={() => setIsUploadModalOpen(true)}>
+                  <Button data-demo-lock variant="accent" onClick={() => setIsUploadModalOpen(true)}>
                     <Upload className="h-4 w-4 mr-2" />
                     Upload File
                   </Button>

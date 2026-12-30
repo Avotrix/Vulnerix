@@ -215,7 +215,7 @@ const SystemHealth = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">System Health</h1>
           <p className="text-muted-foreground">Real-time monitoring of system components</p>
@@ -237,10 +237,10 @@ const SystemHealth = () => {
         overallHealth === 'degraded' ? 'border-yellow-500/30 bg-yellow-500/5' :
         'border-red-500/30 bg-red-500/5'
       }`}>
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-4">
-              <div className={`h-16 w-16 rounded-2xl flex items-center justify-center ${
+              <div className={`h-16 w-16 shrink-0 rounded-2xl flex items-center justify-center ${
                 overallHealth === 'healthy' ? 'bg-green-500/10' :
                 overallHealth === 'degraded' ? 'bg-yellow-500/10' :
                 'bg-red-500/10'
@@ -252,7 +252,7 @@ const SystemHealth = () => {
                 }`} />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-foreground">
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground">
                   {overallHealth === 'healthy' ? 'All Systems Operational' :
                    overallHealth === 'degraded' ? 'Degraded Performance' :
                    'System Issues Detected'}
@@ -262,7 +262,7 @@ const SystemHealth = () => {
                 </p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="sm:text-right">
               <p className={`text-4xl font-bold ${
                 healthPercentage >= 90 ? 'text-green-500' :
                 healthPercentage >= 70 ? 'text-yellow-500' :

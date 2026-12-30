@@ -216,7 +216,7 @@ const Dashboard = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-card rounded-xl border border-border p-6"
+          className="bg-card rounded-xl border border-border p-4 sm:p-6"
         >
           <div className="mb-6">
             <h2 className="text-xl font-display font-bold text-foreground">Security Overview</h2>
@@ -489,10 +489,10 @@ const Dashboard = () => {
                     <p className="text-sm text-muted-foreground line-clamp-1">
                       {advisory.description}
                     </p>
-                    <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
                       <span>{advisory.tech_stack_vendor}</span>
                       <span>•</span>
-                      <span>{advisory.tech_stack_product}</span>
+                      <span className="break-all">{advisory.tech_stack_product}</span>
                       {advisory.tech_stack_version && (
                         <>
                           <span>•</span>

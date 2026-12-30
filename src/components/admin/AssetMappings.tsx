@@ -112,7 +112,7 @@ export default function AssetMappings() {
           <h1 className="text-2xl font-bold">CVE Mapping</h1>
           <p className="text-sm text-muted-foreground">How installed software is matched to NVD products (vendor:product). Only resolved mappings are used to find CVEs. Changes re-scan all assets.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4 mr-2" />Refresh</Button>
           <Button variant="outline" onClick={rescanAll} disabled={rescanning}>{rescanning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Re-scan all assets</Button>
         </div>
@@ -123,7 +123,7 @@ export default function AssetMappings() {
       </div>
       {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div> : (
         <Tabs defaultValue={review.length ? "review" : "resolved"}>
-          <TabsList>
+          <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="review">Needs review ({review.length})</TabsTrigger>
             <TabsTrigger value="resolved">NVD matches ({resolved.length})</TabsTrigger>
             <TabsTrigger value="notfound">Not found ({notFound.length})</TabsTrigger>
