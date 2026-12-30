@@ -47,7 +47,7 @@ $$;
 
 -- The signed-in user's CVEs worth fixing first, one row per CVE and program version:
 --   known exploited (KEV), or likely to be (EPSS >= p_min_epss), or not scored yet but critical (CVSS >= 9).
--- Tech stack rows are the user's own; asset rows cover all active assets, like the Assets page.
+-- Tech stack rows are the user's own; asset rows cover all active assets, for callers who may see Assets.
 -- Runs with the caller's rights, so row-level security applies.
 CREATE OR REPLACE FUNCTION public.fix_first_candidates(p_min_epss numeric)
 RETURNS TABLE (source text, vendor text, product text, version text, cve_id text, severity text, cvss_score numeric,

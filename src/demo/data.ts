@@ -1,13 +1,17 @@
 // Sample data for the public demo. The companies, people and PCs are invented.
 // The CVEs in cves.json are real (descriptions and scores from the CVE Program records; CERT-In note
 // numbers checked on cert-in.org.in). Only the "last modified" dates are moved, so the demo always looks current.
+// Exploit data (epss, kev) is from EPSS by FIRST and the CISA KEV catalog, as of EXPLOIT_DATA_DATE.
+import { tierOf } from "@/lib/fixFirst";
 import cves from "./cves.json";
 
 export type Row = Record<string, unknown>;
 interface Cve {
   cvss: number; severity: string; vector: string; published: string; fixed: string; description: string;
   certIn?: string; certInSeverity?: string;
+  epss: number | null; kev?: { added: string; due: string | null; ransomware: boolean };
 }
+const EXPLOIT_DATA_DATE = "2026-12-30";
 export const CVES = cves as Record<string, Cve>;
 
 const DAY = 86_400_000;
@@ -181,6 +185,33 @@ const userSettings = (): Row[] => [{
   auto_refresh_enabled: false, refresh_interval_minutes: null, reassurance_enabled: true,
 }];
 
+// ---- "Fix these first" ----
+const threatIntel = (id: string) => {
+  const { epss, kev } = CVES[id];
+  return { cve_id: id, epss, kev: !!kev, kev_date_added: kev?.added ?? null, kev_due_date: kev?.due ?? null, kev_ransomware: !!kev?.ransomware };
+};
+
+/** Like the database function fix_first_candidates: one row per CVE and program version, active PCs only. */
+const fixFirstCandidates = (): Row[] => {
+  const row = (id: string, rest: Row) => ({ ...threatIntel(id), severity: CVES[id].severity, cvss_score: CVES[id].cvss, cert_in: CVES[id].certIn ?? null, ...rest });
+  const installed = new Map<string, { software: Software; assets: { id: string; hostname: string }[] }>();
+  PCS.forEach((pc, i) => {
+    if (pc.retired) return;
+    for (const software of pc.software) {
+      const key = `${software.name}|${software.version}`;
+      const entry = installed.get(key) ?? { software, assets: [] };
+      entry.assets.push({ id: pcId(i), hostname: pc.host });
+      installed.set(key, entry);
+    }
+  });
+  return [
+    ...PRODUCTS.flatMap(([vendor, product, version, matches]) =>
+      matches.map(([id]) => row(id, { source: "tech_stack", vendor, product, version, assets: [] }))),
+    ...[...installed.values()].flatMap(({ software, assets }) =>
+      (software.cves ?? []).map((id) => row(id, { source: "asset", vendor: null, product: software.name, version: software.version, assets }))),
+  ].filter((r) => tierOf(r));
+};
+
 /** Tables the demo can read. Rows are built on every read, so "online" and "2 days ago" stay true. */
 export const TABLES: Record<string, () => Row[]> = {
   tech_stack: techStack,
@@ -194,6 +225,7 @@ export const TABLES: Record<string, () => Row[]> = {
   enrollment_tokens: enrollmentTokens,
   user_settings: userSettings,
   user_roles: () => [],
+  threat_intel_sources: () => ["kev", "epss"].map((source) => ({ source, data_date: EXPLOIT_DATA_DATE, updated_at: ago(0) })),
 };
 
 const activePcs = (client?: number) => PCS.filter((p) => !p.retired && (client === undefined || p.client === client)).length;
@@ -202,6 +234,8 @@ const FREE = { plan: "free", name: "Free", asset_limit: 25, report_frequency: "m
 /** Database functions the demo answers. */
 export const FUNCTIONS: Record<string, (args: Row) => unknown> = {
   can_use_assets: () => true,
+  fix_first_candidates: fixFirstCandidates,
+  cve_threat_intel_for: ({ p_cve_ids }) => (p_cve_ids as string[]).filter((id) => CVES[id]).map(threatIntel),
   asset_counts: () => PCS.map((pc, i) => ({
     agent_id: pcId(i), software_count: pc.software.length, vuln_count: pc.software.reduce((n, s) => n + (s.cves?.length ?? 0), 0),
   })),
