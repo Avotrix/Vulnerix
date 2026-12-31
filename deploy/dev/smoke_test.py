@@ -23,6 +23,13 @@ from pathlib import Path
 results = []
 
 
+def bundled_version(platform):
+    """Version of the agent this checkout ships (BUNDLED_AGENTS in install.py), so the check follows agent updates."""
+    text = (Path(__file__).resolve().parents[2] / "install.py").read_text(encoding="utf-8")
+    m = re.search(r'"' + re.escape(platform) + r'": \{[^}]*?"version": "([^"]+)"', text)
+    return m.group(1) if m else ""
+
+
 def rec(ok, name, note=""):
     results.append(ok)
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  ({note})" if note else ""), flush=True)
@@ -93,7 +100,8 @@ def linux_agent(api, uh):
         except subprocess.TimeoutExpired:
             note = "timed out"
     code, body = http(f"{api}/rest/v1/agents?select=os_name,agent_version,last_inventory_at", headers=uh)
-    rows = [a for a in json.loads(body) if a.get("agent_version") == "1.0.0"] if code == 200 else []
+    want = bundled_version("linux")
+    rows = [a for a in json.loads(body) if a.get("agent_version") == want] if code == 200 else []
     rec(bool(rows), "Linux agent enrolls and appears under Assets", f"{note}, HTTP {code}, {rows[0] if rows else body[:200]}")
 
 
