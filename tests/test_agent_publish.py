@@ -10,6 +10,8 @@ sys.path.insert(0, ROOT)
 import install  # noqa: E402
 
 vx = install.vx
+LINUX_V = install.BUNDLED_AGENTS["linux"]["version"]
+SIGNED = install.read_signatures(install.Path(ROOT, "download", "SIGNATURES"))
 
 
 class PublishAgent(unittest.TestCase):
@@ -24,11 +26,18 @@ class PublishAgent(unittest.TestCase):
     def test_uploads_script_and_both_cpu_types_then_adds_rows(self):
         psql, up, warn = self.publish()
         self.assertEqual(sorted(c.args[1] for c in up.call_args_list),
-                         [f"releases/linux/1.0.0/{n}" for n in ("VulnerixAgent-amd64", "VulnerixAgent-arm64", "install-linux.sh")])
+                         [f"releases/linux/{LINUX_V}/{n}" for n in ("VulnerixAgent-amd64", "VulnerixAgent-arm64", "install-linux.sh")])
         sql = psql.call_args_list[-1].args[0]
         self.assertIn("agent_releases", sql)
         self.assertIn("'arm64'", sql)
+        for name in ("VulnerixAgent-amd64", "VulnerixAgent-arm64"):
+            self.assertIn(SIGNED[f"linux/{name}"], sql)
         warn.assert_not_called()
+
+    def test_every_bundled_binary_has_a_signature(self):
+        for a in install.BUNDLED_AGENTS.values():
+            for name in a["binaries"].values():
+                self.assertRegex(SIGNED.get(f"{a['folder']}/{name}", ""), r"^[A-Za-z0-9+/]{100,}=*$")
 
     def test_release_already_on_the_server_is_not_touched(self):
         psql, up, _ = self.publish(existing="1\n")
@@ -45,6 +54,7 @@ class PublishAgent(unittest.TestCase):
         self.assertEqual(sorted(c.args[1].split("/")[-1] for c in up.call_args_list),
                          ["README.txt", "VulnerixAgent", "install.sh", "jamf-install.sh", "uninstall.sh"])
         self.assertNotIn("agent_release_files", psql.call_args_list[-1].args[0])
+        self.assertIn(SIGNED["mac/VulnerixAgent"], psql.call_args_list[-1].args[0])
         warn.assert_not_called()
 
     def publish_msi(self, existing):
@@ -70,12 +80,13 @@ class PublishAgent(unittest.TestCase):
 class InstallerCheck(unittest.TestCase):
     """verify_agent from install-linux.sh: checksum always, signature when the server has one."""
 
-    def verify(self, sha, signature):
-        path = os.path.join(ROOT, "download", "linux", "install-linux.sh")
-        with open(path, encoding="utf-8") as f:
+    def verify(self, sha, signature, path=None, version="1.0.0"):
+        script_path = os.path.join(ROOT, "download", "linux", "install-linux.sh")
+        path = path or script_path
+        with open(script_path, encoding="utf-8") as f:
             text = f.read()
         func = text[text.index("verify_agent() {"):text.index("\nsay \"Vulnerix Agent for Linux")]
-        script = 'TMPD=$(mktemp -d); say() { echo "$*"; }\n' + func + f'\nverify_agent "{path}" 1.0.0 "{sha}" "{signature}"; rc=$?; rm -rf "$TMPD"; exit $rc'
+        script = 'TMPD=$(mktemp -d); say() { echo "$*"; }\n' + func + f'\nverify_agent "{path}" {version} "{sha}" "{signature}"; rc=$?; rm -rf "$TMPD"; exit $rc'
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
 
     def test_checksum_and_signature_rules(self):
@@ -84,6 +95,12 @@ class InstallerCheck(unittest.TestCase):
         self.assertEqual(self.verify(good, "").returncode, 0)
         self.assertNotEqual(self.verify("0" * 64, "").returncode, 0)
         self.assertNotEqual(self.verify(good, "aW52YWxpZA==").returncode, 0)
+
+    def test_bundled_signature_is_accepted(self):
+        for arch in ("amd64", "arm64"):
+            path = os.path.join(ROOT, "download", "linux", f"VulnerixAgent-{arch}")
+            sha = subprocess.run(["sha256sum", path], capture_output=True, text=True).stdout.split()[0]
+            self.assertEqual(self.verify(sha, SIGNED[f"linux/VulnerixAgent-{arch}"], path, LINUX_V).returncode, 0)
 
 
 if __name__ == "__main__":

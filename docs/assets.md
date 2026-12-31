@@ -18,3 +18,27 @@ The agent is built to run unnoticed on everyday machines. In our tests on a Wind
 4. The machine appears under **Assets** within a few minutes.
 
 Machines are grouped by client. The **Assets** page lists every machine with its software count, vulnerabilities, agent version and last check-in.
+
+## Reports
+
+- **Assets > Download report** saves one Excel workbook for the assets shown (client filter and search apply): Summary, Assets, Software, Vulnerabilities (CVE IDs grouped per asset, program, version, vendor and product; long lists are split into "part 1/2" rows) and Vulnerability details (one row per CVE).
+- On an asset page, **Download vulnerabilities** and **Download software** save that machine's lists.
+
+## Linux vulnerabilities
+
+Linux distributions fix security issues without changing the upstream version (for example OpenSSL `3.0.13-0ubuntu3.18` on Ubuntu 24.04), and NVD only knows upstream versions. For Ubuntu and Debian packages, asset matching therefore also asks the distribution's own data, through [OSV](https://osv.dev), for the exact installed package version:
+
+- a CVE the distribution has fixed in the installed version is not shown; the program's scan reason counts these;
+- a CVE the distribution does not list for the package is shown as low confidence;
+- CVEs that NVD has not analysed yet (no CPE data) are found through the CVE's "affected" data by package or source package name, version-checked, and then go through the same distribution check.
+
+The kernel (`linux-image-*` and the other kernel packages) is not matched: upstream kernel versions and git ranges do not apply to distribution kernels.
+
+**Network:** each Linux scan sends the package names, versions and the distribution release (for example `Ubuntu:24.04:LTS`) to `api.osv.dev`; no hostname, IP address, user or client name. If `api.osv.dev` cannot be reached, the NVD result is kept unchanged.
+
+## Agent updates
+
+Each Vulnerix release ships the latest agents in `download/`, with their Avotrix release signatures in `download/SIGNATURES`. The installer publishes a bundled agent on your server when the server does not have that version or a newer one yet.
+
+- **Plans with remote updates (Advance):** agents update themselves to the new version. They check the release signature and refuse an update without a valid one.
+- **Other plans:** the asset page shows "Update available"; run the install command from Add Asset again on the machine. The asset and its history stay the same.
