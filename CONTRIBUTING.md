@@ -72,6 +72,18 @@ Signed-off-by: Your Name <you@example.com>
 
 Forgot? Run `git commit --amend -s` for the last commit, or `git rebase --signoff main` for all commits in your branch, then force-push your branch.
 
+## Releases
+
+A release is published automatically when a pull request that raises the version is merged to `main` and the tests pass. Other merges publish nothing: their `CHANGELOG.md` lines collect under `## Unreleased` until the next version.
+
+To start a version, run this on a new branch and open a pull request with the result:
+
+```bash
+python .github/scripts/release.py prepare 3.3.0 "Vulnerix v3.3.0 adds ..."
+```
+
+It changes the version everywhere it is written, moves the "Unreleased" lines into the new version and creates `RELEASE_NOTES_v3.3.0.md`, which becomes the text of the release. Merging that pull request creates the tag, the release and `Vulnerix-v3.3.0.zip`. The "Release package" check fails if a version number or the notes were forgotten, or if the zip would contain a `.env`, a key or a database copy.
+
 ## Licensing
 
 Vulnerix is licensed under the [GNU AGPL v3.0](LICENSE). Your contributions are licensed under the same terms.

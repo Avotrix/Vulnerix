@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a run can be publishing a release, so let it finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   web:
@@ -67,3 +68,69 @@ jobs:
         run: ruff check --select E9,F63,F7,F82 --target-version py310 .
       - name: Unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  package:
+    # On pull requests this only checks that a release could be built.
+    name: Release package
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check version and build the zip
+        id: build
+        run: python .github/scripts/release.py package "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 5
+
+  release:
+    # Publishes a GitHub release when a merge to main brings a version that has none yet.
+    # Every other merge ends here without doing anything. See CONTRIBUTING.md, "Releases".
+    name: Publish release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [web, python, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.package.outputs.version }}
+    steps:
+      - name: Is this version already released?
+        id: state
+        run: |
+          # Lists drafts too. A failed API call stops the job instead of looking like "not released".
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | "\(.tag_name) \(.draft)"')
+          tags=$(gh api --paginate "repos/$GH_REPO/tags?per_page=100" --jq '.[].name')
+          if grep -qxF "$TAG false" <<< "$releases"; then
+            echo "$TAG is already released, nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif grep -qxF "$TAG true" <<< "$releases"; then
+            echo "::error::There is an unpublished draft for $TAG. Publish or delete it, then run this job again."
+            exit 1
+          elif grep -qxF "$TAG" <<< "$tags"; then
+            echo "::error::The tag $TAG exists without a release. Delete the tag or publish it by hand."
+            exit 1
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.state.outputs.publish == 'true'
+        with:
+          name: release
+          path: release
+      - name: Publish
+        if: steps.state.outputs.publish == 'true'
+        run: |
+          gh release create "$TAG" "release/Vulnerix-$TAG.zip" --target "$GITHUB_SHA" \
+            --title "Vulnerix $TAG" --notes-file release/notes.md --latest
+          echo "Published $TAG: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
