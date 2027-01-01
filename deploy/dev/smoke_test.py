@@ -160,6 +160,36 @@ def support_dates(api, uh):
         rec(code == 200, f"{fn} answers a logged-in user", f"HTTP {code}")
 
 
+def downloads(api, uh, anon_headers):
+    """Runs both daily downloads against the real NVD and CERT-In sites and reads the state the admin sees."""
+    app = Path(sys.executable).parents[2]
+    for script in ("daily_cert_extract.py", "daily_nvd_extract.py"):
+        try:
+            run = subprocess.run([sys.executable, script], cwd=app, capture_output=True, text=True, timeout=900)
+            tail = " | ".join((run.stdout + run.stderr).strip().splitlines()[-6:])[-700:]
+            rec(run.returncode == 0, f"{script} completes", tail)
+        except subprocess.TimeoutExpired:
+            rec(False, f"{script} completes", "timed out")
+    # This install starts at the current year. Counting from last year makes 30 days of CVEs look missing early in
+    # January: the first run must load them, and the second must then agree with NVD's own count.
+    env = {**os.environ, "NVD_START_YEAR": str(time.gmtime().tm_year - 1)}
+    checks = []
+    for _ in range(2):
+        try:
+            run = subprocess.run([sys.executable, "daily_nvd_extract.py"], cwd=app, env=env, capture_output=True, text=True, timeout=900)
+            checks.append([line for line in run.stdout.splitlines() if "Check:" in line or "missing" in line or "ERROR" in line])
+        except subprocess.TimeoutExpired:
+            checks.append(["timed out"])
+    rec(len(checks[1]) == 1 and "Check:" in checks[1][0], "stored CVEs agree with NVD's own count", str(checks))
+    code, body = http(f"{api}/rest/v1/rpc/download_health", {}, headers=uh)
+    states = {r["source"]: r["state"] for r in json.loads(body)} if code == 200 else {}
+    rec(states == {"nvd": "ok", "cert_in": "ok"}, "admin sees both downloads as complete", f"HTTP {code}, {states}")
+    code, body = http(f"{api}/rest/v1/rpc/download_health", {}, headers=anon_headers)
+    rec(code in (401, 403), "download state is closed to visitors", f"HTTP {code}")
+    code, body = http(f"{api}/rest/v1/rpc/claim_download_alerts", {}, headers=uh)
+    rec(code in (401, 403), "a user cannot claim the alert mails", f"HTTP {code}")
+
+
 def main():
     sb = read_env(sys.argv[1])
     anon = sb.get("ANON_KEY", "")
@@ -227,6 +257,7 @@ def main():
         limit = json.loads(body).get("asset_limit") if code == 200 else None
         rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
         support_dates(api, uh)
+        downloads(api, uh, {**h, "Authorization": f"Bearer {anon}"})
         linux_agent(api, uh)
         mac_agent(api, uh)
         windows_agent(api, uh)

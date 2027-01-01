@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
+import { DOWNLOAD_NAMES, downloadText, isProblem, loadDownloads } from "@/lib/downloads";
 
 interface HealthCheck {
   name: string;
@@ -154,6 +155,21 @@ const SystemHealth = () => {
         message: 'Active',
         lastChecked: new Date()
       });
+    }
+
+    // Scheduled NVD and CERT-In downloads
+    try {
+      for (const d of await loadDownloads()) {
+        results.push({
+          name: DOWNLOAD_NAMES[d.source],
+          status: isProblem(d) ? 'error' : 'healthy',
+          latency: null,
+          message: downloadText(d),
+          lastChecked: new Date()
+        });
+      }
+    } catch {
+      results.push({ name: 'CVE and CERT-In downloads', status: 'degraded', latency: null, message: 'Status not available', lastChecked: new Date() });
     }
 
     setChecks(results);

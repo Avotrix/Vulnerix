@@ -6,6 +6,7 @@ import nodemailer from "npm:nodemailer";
 import { Buffer } from "node:buffer";
 import ExcelJS from "npm:exceljs";
 import { brand, button, esc, graphLogo, p, sender, smtpLogo } from "./mail.ts";
+import { sendDownloadAlerts } from "./downloads.ts";
 
 // Threshold: at or below this many rows -> inline HTML table.
 // Above this -> short summary email + color-coded .xlsx attachment.
@@ -951,6 +952,13 @@ serve(async (req) => {
     // request isolate isn't killed by the wall-clock limit while waiting on
     // Gmail's SMTP. We respond immediately; the email sends asynchronously.
     const work = (async () => {
+      if (isScheduledRun) {
+        try {
+          await sendDownloadAlerts(service, (to, subject, html) => deliverMail(service, { graphToken, fromEmail: smtpFromEmail, to: [to], subject, html, userEmail: to }));
+        } catch (e: any) {
+          console.error("[send-notifications] download alerts failed:", e?.message || e);
+        }
+      }
       for (const em of emails) {
         // Expand this account into its distinct organizations so each org gets
         // an isolated digest sent only to that org's recipient list.
