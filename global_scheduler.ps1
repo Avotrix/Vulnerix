@@ -44,6 +44,11 @@ try {
     Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy threat_intel.py >> logs\threat_intel.log 2>&1" `
         -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
 } catch { Write-Output "$(& $Stamp) global_scheduler[threat]: could not start threat_intel.py: $($_.Exception.Message)" }
+# ---- End-of-support dates (support_dates.py). Same rules. Turn it off: set SUPPORT_DATES="off" in .env.
+try {
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy support_dates.py >> logs\support_dates.log 2>&1" `
+        -WorkingDirectory $ProjectDir -WindowStyle Hidden | Out-Null
+} catch { Write-Output "$(& $Stamp) global_scheduler[support]: could not start support_dates.py: $($_.Exception.Message)" }
 # ---- Places for the sign-in alert mails: loads the free DB-IP file once a month (ip_locations.py), in the background.
 try {
     Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "$CpePy ip_locations.py >> logs\ip_locations.log 2>&1" `

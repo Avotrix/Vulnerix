@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Download, Loader2, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { ExploitBadges } from "@/components/ExploitBadges";
 import { useThreatIntel } from "@/hooks/useFixFirst";
+import { SupportBadge } from "@/components/SupportBadge";
+import { useAssetOsSupport, useAssetSoftwareSupport } from "@/hooks/useSupport";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +106,9 @@ const AssetDetail = () => {
   const [busy, setBusy] = useState(false);
   const vulnCveIds = useMemo(() => vulns.flatMap((v) => (v.cve_match ? [v.cve_match] : [])), [vulns]);
   const threatIntel = useThreatIntel(vulnCveIds);
+  const osSupport = useAssetOsSupport().data;
+  const { data: softwareSupport = [] } = useAssetSoftwareSupport(agentId);
+  const supportOf = useMemo(() => new Map(softwareSupport.map((s) => [`${s.software_name}|${s.version}`, s])), [softwareSupport]);
 
   const load = useCallback(async () => {
     try {
@@ -342,7 +347,10 @@ const AssetDetail = () => {
 
           <TabsContent value="overview">
             <div className="rounded-lg border border-border bg-background p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              <Field label="OS" value={a.os_name} />
+              <div>
+                <Field label="OS" value={a.os_name} />
+                <SupportBadge support={osSupport?.length ? osSupport.find((s) => s.agent_id === a.id) ?? null : undefined} />
+              </div>
               <Field label={isLinux ? "Kernel" : "Build"} value={a.os_build} />
               <Field label="Version" value={a.os_display_version} />
               {!isMac && !isLinux && <Field label="Edition" value={a.os_edition} />}
@@ -390,7 +398,10 @@ const AssetDetail = () => {
                   {filtered.slice(0, 500).map((s, i) => (
                     <TableRow key={`${s.name}-${s.version}-${i}`}>
                       <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell>{s.version || "—"}</TableCell>
+                      <TableCell>
+                        <div>{s.version || "—"}</div>
+                        <SupportBadge support={supportOf.get(`${s.name}|${s.version || ""}`)} problemsOnly />
+                      </TableCell>
                       <TableCell>{s.publisher || "—"}</TableCell>
                       <TableCell>{s.architecture || "—"}</TableCell>
                       <TableCell>{s.install_date || "—"}</TableCell>

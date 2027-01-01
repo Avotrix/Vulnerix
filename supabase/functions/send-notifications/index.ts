@@ -342,7 +342,53 @@ function buildAllClearHtml(products: {vendor: string; product: string; version: 
       ${button(`${siteUrl()}/dashboard`, "Open Vulnerix")}`, { sub: orgName, width: 900 });
 }
 
-function buildSummaryHtml(rows: ResultRow[]): string {
+// ── End of support ───────────────────────────────────────────────────────────
+// Each product is mentioned once when support ends within 90 days and once when it has ended.
+interface SupportRow {
+  org_name: string | null; vendor: string; product: string; version: string | null;
+  status: string | null; ends_on: string | null; extended_until: string | null;
+}
+
+const supportKey = (r: SupportRow): string =>
+  ["support", r.org_name, r.vendor, r.product, r.version, r.status].map((x) => (x || "").toLowerCase()).join("|");
+
+async function newSupportRows(service: SupabaseClient, userEmail: string, orgName: string): Promise<SupportRow[]> {
+  const { data, error } = await service.rpc("tech_stack_support", { p_email: userEmail }).in("status", ["ended", "soon"]);
+  if (error) { // extra information: a failure must not hold back the vulnerability alert
+    console.error(`[processUser] support dates:`, error.message);
+    return [];
+  }
+  const rows = ((data || []) as SupportRow[]).filter((r) => (r.org_name || "default") === orgName);
+  if (rows.length === 0) return [];
+  const { data: sent, error: sentError } = await service.from("sent_notifications").select("advisory_key")
+    .eq("email_id", userEmail).like("advisory_key", "support|%");
+  if (sentError) return [];
+  const sentKeys = new Set((sent || []).map((r: any) => r.advisory_key));
+  return [...new Map(rows.map((r) => [supportKey(r), r])).values()].filter((r) => !sentKeys.has(supportKey(r)));
+}
+
+function supportHtml(rows: SupportRow[]): string {
+  if (rows.length === 0) return "";
+  const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const th = (t: string) => `<th style="padding:8px 10px;text-align:left;font-size:12px;color:#ffffff;background:#082245;border:1px solid #082245;">${t}</th>`;
+  const td = (c: string) => `<td style="padding:8px 10px;font-size:12px;color:#0f172a;border:1px solid #e2e8f0;">${c}</td>`;
+  const body = rows.map((r) => {
+    const ended = r.status === "ended";
+    const when = (ended ? "Ended" : "Ends") + (r.ends_on ? ` ${day(r.ends_on)}` : "");
+    const extended = r.extended_until ? `<br><span style="color:#64748b;">Extended support, if you have it, until ${day(r.extended_until)}</span>` : "";
+    return `<tr>${td(esc(r.vendor))}${td(esc(r.product))}${td(esc(r.version || "—"))}${td(`<span style="color:${ended ? "#dc2626" : "#b45309"};font-weight:600;">${when}</span>${extended}`)}</tr>`;
+  }).join("");
+  return `<h3 style="margin:8px 0;font-size:16px;color:#0f172a;">No longer supported</h3>` +
+    p("These products no longer get security updates from their maker, or stop getting them within 90 days. New vulnerabilities in them will stay open, so plan the move to a supported version.") +
+    `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;margin:0 0 18px;"><thead><tr>${["Vendor", "Product", "Version", "Security updates"].map(th).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function buildSupportOnlyHtml(rows: SupportRow[], orgName: string): string {
+  return brand("Products without support", p("Hello Team,") + supportHtml(rows) + button(`${siteUrl()}/tech-stack?support=attention`, "Open Vulnerix"),
+    { sub: orgName, width: 900 });
+}
+
+function buildSummaryHtml(rows: ResultRow[], support: SupportRow[]): string {
   const anyCivn = rows.some((r) => !!r.cert_in);
   const sources = anyCivn
     ? "the National Vulnerability Database (NVD) and CERT-In"
@@ -350,12 +396,13 @@ function buildSummaryHtml(rows: ResultRow[]): string {
   return brand("Vulnerability alert", p("Hello Team,") +
     p(`Vulnerix has detected <strong>${rows.length}</strong> vulnerabilities in the technology stack you registered. These advisories are sourced from ${sources}.`) +
     p("The complete details are attached as an Excel spreadsheet (<strong>Vulnerix_Advisories.xlsx</strong>). Please review and take action.") +
+    supportHtml(support) +
     button(`${siteUrl()}/dashboard`, "Open Vulnerix"),
     { sub: `${rows.length} new advisories matched against your tech stack` });
 }
 
 // Build the branded HTML digest for one recipient group.
-function buildDigestHtml(rows: ResultRow[]): string {
+function buildDigestHtml(rows: ResultRow[], support: SupportRow[]): string {
   const anyCivn = rows.some((r) => !!r.cert_in);
 
   const headerCells = [
@@ -414,6 +461,7 @@ function buildDigestHtml(rows: ResultRow[]): string {
   return brand("Vulnerability alert", p("Hello Team,") +
     p(`Vulnerix has detected the following vulnerabilities in your registered technology stack. These advisories are sourced from ${sources}. Please review and take action.`) +
     `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;margin:0 0 18px;"><thead>${headRow}</thead><tbody>${bodyRows}</tbody></table></div>` +
+    supportHtml(support) +
     button(`${siteUrl()}/dashboard`, "Open Vulnerix"),
     { sub: `${rows.length} new advisories matched against your tech stack`, width: 900 });
 }
@@ -602,9 +650,10 @@ async function processUser(
     }
   }
   const newRows = [...newByKey.values()];
-  console.log(`[processUser] ${newRows.length} new advisories to send`);
+  const support = await newSupportRows(service, userEmail, orgName);
+  console.log(`[processUser] ${newRows.length} new advisories and ${support.length} support dates to send`);
   
-  if (newRows.length === 0) {
+  if (newRows.length === 0 && support.length === 0) {
     // User can disable the all-clear / reassurance email in Settings.
     // When off, send nothing when there is nothing new (only real CVE alerts go out).
     if (prefs.reassurance_enabled === false) {
@@ -710,14 +759,18 @@ async function processUser(
   const useExcel = newRows.length > INLINE_ROW_LIMIT;
   console.log(`[processUser] ${newRows.length} rows -> ${useExcel ? "Excel attachment" : "inline table"}`);
 
-  const subject = `Vulnerix Alert: ${newRows.length} new advisory match(es) for your tech stack`;
+  const subject = newRows.length > 0
+    ? `Vulnerix Alert: ${newRows.length} new advisory match(es) for your tech stack`
+    : `Vulnerix: support has ended or ends soon for ${support.length} product(s)`;
   let html: string;
   let attachment: { filename: string; contentBytes: string; contentType: string } | undefined;
 
-  if (useExcel) {
+  if (newRows.length === 0) {
+    html = buildSupportOnlyHtml(support, orgName);
+  } else if (useExcel) {
     console.log(`[processUser] building Excel report...`);
     const xlsx = await buildDigestExcel(newRows);
-    html = buildSummaryHtml(newRows);
+    html = buildSummaryHtml(newRows, support);
     attachment = {
       filename: "Vulnerix_Advisories.xlsx",
       contentBytes: toBase64(xlsx),
@@ -725,7 +778,7 @@ async function processUser(
     };
     console.log(`[processUser] Excel built (${xlsx.length} bytes), sending...`);
   } else {
-    html = buildDigestHtml(newRows);
+    html = buildDigestHtml(newRows, support);
     console.log(`[processUser] HTML built, sending...`);
   }
 
@@ -740,7 +793,7 @@ async function processUser(
   // 7. Record as sent (dedup for next time)
   console.log(`[processUser] recording sent advisories...`);
   const recipientsCsv = recipients.join(", ");
-  const toInsert = newRows.map((r) => ({
+  const toInsert = [...newRows.map((r) => ({
     email_id: userEmail,
     org_name: orgName,
     recipients: recipientsCsv,
@@ -751,10 +804,21 @@ async function processUser(
     cert_in: r.cert_in,
     severity: effectiveSeverity(r),
     advisory_key: advisoryKey(r),
-  }));
+  })), ...support.map((r) => ({
+    email_id: userEmail,
+    org_name: orgName,
+    recipients: recipientsCsv,
+    vendor: r.vendor,
+    product_name: r.product,
+    version: r.version,
+    cve_match: null,
+    cert_in: null,
+    severity: "SUPPORT",
+    advisory_key: supportKey(r),
+  }))];
   // ignoreDuplicates so a race can't error on the unique index
   await service.from("sent_notifications").upsert(toInsert, { onConflict: "email_id,advisory_key", ignoreDuplicates: true });
-  console.log(`[processUser] done. ${newRows.length} advisories recorded.`);
+  console.log(`[processUser] done. ${toInsert.length} entries recorded.`);
 
   return { sent: newRows.length, recipients: recipients.length, skipped: "" };
 }

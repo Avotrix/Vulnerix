@@ -5,6 +5,8 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import AddAssetModal from "@/components/modals/AddAssetModal";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
+import { SupportBadge } from "@/components/SupportBadge";
+import { useAssetOsSupport } from "@/hooks/useSupport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,6 +43,8 @@ const Assets = () => {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState("all");
   const [search, setSearch] = useState("");
+  const { data: osSupport = [] } = useAssetOsSupport();
+  const osSupportOf = useMemo(() => new Map(osSupport.map((s) => [s.agent_id, s])), [osSupport]);
   const [addOpen, setAddOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -178,11 +182,15 @@ const Assets = () => {
                         <div className="md:hidden mt-1 text-xs font-normal text-muted-foreground">
                           <div>{tenantName[a.tenant_id] || "—"}</div>
                           <div>{a.os_name || "—"}</div>
+                          <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
                           <div>Seen {a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "never"}</div>
                         </div>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{tenantName[a.tenant_id] || "—"}</TableCell>
-                      <TableCell className="hidden md:table-cell">{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div>{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</div>
+                        <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
+                      </TableCell>
                       <TableCell className="hidden md:table-cell">{counts[a.id] ?? 0}</TableCell>
                       <TableCell>{(vulnCounts[a.id] ?? 0) > 0 ? <Badge variant="destructive">{vulnCounts[a.id]}</Badge> : 0}</TableCell>
                       <TableCell className="hidden md:table-cell whitespace-nowrap">

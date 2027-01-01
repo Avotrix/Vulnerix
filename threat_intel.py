@@ -57,7 +57,7 @@ class FeedError(Exception):
 
 
 def log(*a):
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), "threat_intel:", *a, flush=True)
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), f"{Path(sys.argv[0]).stem}:", *a, flush=True)
 
 
 # ---------------------------------------------------------------- parsing
@@ -183,16 +183,28 @@ def update_source(conn, name, urls, parse, store, now, force=False):
     try:
         data_date, rows = first_good(urls, parse)
         with conn, conn.cursor() as cur:
-            store(cur, rows)
+            count = store(cur, rows) or len(rows)
             cur.execute("UPDATE public.threat_intel_sources SET updated_at = now(), data_date = %s, row_count = %s, last_error = NULL "
-                        "WHERE source = %s", (data_date, len(rows), name))
+                        "WHERE source = %s", (data_date, count, name))
     except (FeedError, psycopg2.Error) as e:
         with conn, conn.cursor() as cur:
             cur.execute("UPDATE public.threat_intel_sources SET last_error = %s WHERE source = %s", (str(e)[:500], name))
         log(f"{name} update failed, keeping the old data:", e)
         return False
-    log(f"{name} updated: {len(rows)} CVEs, data of {data_date}")
+    log(f"{name} updated: {count} rows, data of {data_date}")
     return True
+
+
+def connect(switch):
+    """Database connection, or None when the .env setting `switch` is off."""
+    import psycopg2
+    from dotenv import load_dotenv
+    load_dotenv(dotenv_path=HERE / ".env")
+    if os.getenv(switch, "").strip().lower() in ("off", "false", "0", "no"):
+        return None
+    return psycopg2.connect(host=os.getenv("POSTGRES_HOST", "localhost"), port=int(os.getenv("POSTGRES_PORT", "5433")),
+                            dbname=os.getenv("POSTGRES_DB", "postgres"), user=os.getenv("POSTGRES_USER", "postgres"),
+                            password=os.getenv("POSTGRES_PASSWORD", ""), connect_timeout=10)
 
 
 def main():
@@ -200,15 +212,9 @@ def main():
     ap.add_argument("--force", action="store_true", help="update both sources now")
     args = ap.parse_args()
 
-    import psycopg2
-    from dotenv import load_dotenv
-    load_dotenv(dotenv_path=HERE / ".env")
-    if os.getenv("THREAT_INTEL", "").strip().lower() in ("off", "false", "0", "no"):
+    conn = connect("THREAT_INTEL")
+    if conn is None:
         return 0
-
-    conn = psycopg2.connect(host=os.getenv("POSTGRES_HOST", "localhost"), port=int(os.getenv("POSTGRES_PORT", "5433")),
-                            dbname=os.getenv("POSTGRES_DB", "postgres"), user=os.getenv("POSTGRES_USER", "postgres"),
-                            password=os.getenv("POSTGRES_PASSWORD", ""), connect_timeout=10)
     try:
         with conn, conn.cursor() as cur:
             cur.execute("SELECT to_regclass('public.threat_intel_sources') IS NOT NULL")

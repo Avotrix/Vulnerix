@@ -9,6 +9,7 @@
 | Scheduler | every 5 minutes | sends due digest mails, re-matches tech stacks on the users' refresh schedule, applies the fetch times from Admin settings, starts the exploit data download when it is due |
 | NVD daily | once a day (default 20:30 IST) | downloads new and changed CVEs, refreshes the learned product names |
 | Exploit data (`threat_intel.py`) | once a day, started by the scheduler; retried hourly after a failure | downloads known-exploited CVEs (CISA KEV) and exploit chances (EPSS) for "Fix these first". Log: `logs/threat_intel.log` |
+| End-of-support dates (`support_dates.py`) | once a day, started by the scheduler; retried hourly after a failure | downloads from `endoflife.date` until when products get security updates. Turn it off with `SUPPORT_DATES="off"` in `.env`. Log: `logs/support_dates.log` |
 | CERT-In daily | once a day (default 19:30 IST) | downloads new CERT-In advisories |
 
 **Change the NVD / CERT-In time in Admin > Settings**, not in cron / Task Scheduler. The scheduler rewrites those two entries every 5 minutes from the Admin settings, so hand edits come back. Times are IST; the scheduler converts them to this machine's time zone.
@@ -33,6 +34,7 @@
 | Rebuild only the web app | Linux `sudo bash fe_build_deploy.sh`; Windows: run `.\install.ps1` again (it keeps your settings and rebuilds) |
 | Re-deploy the edge functions | Linux `sudo bash deploy-functions.sh`, Windows `.\deploy-functions.ps1` |
 | Update the exploit data now | Linux `sudo .venv/bin/python threat_intel.py --force`, Windows `.venv\Scripts\python threat_intel.py --force` |
+| Update the end-of-support dates now | Linux `sudo .venv/bin/python support_dates.py --force`, Windows `.venv\Scripts\python support_dates.py --force` |
 | Turn the exploit data download off | set `THREAT_INTEL="off"` in the app `.env` |
 | Load older CVE years | set `NVD_START_YEAR` in the app `.env`, then run Linux `sudo .venv/bin/python nvd_fetcher.py`, Windows `.venv\Scripts\python nvd_fetcher.py` |
 

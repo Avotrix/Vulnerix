@@ -36,6 +36,12 @@ The kernel (`linux-image-*` and the other kernel packages) is not matched: upstr
 
 **Network:** each Linux scan sends the package names, versions and the distribution release (for example `Ubuntu:24.04:LTS`) to `api.osv.dev`; no hostname, IP address, user or client name. If `api.osv.dev` cannot be reached, the NVD result is kept unchanged.
 
+## End of support
+
+An operating system, or a program on Windows and macOS, that no longer gets security updates is labelled "Support ended", and "Support ends in N days" in the last 90 days. The dates come from [endoflife.date](https://endoflife.date). Programs that are not labelled may simply have no data there.
+
+On Linux only the distribution itself is labelled: it keeps patching packages whose original maker has stopped.
+
 ## Agent updates
 
 Each Vulnerix release ships the latest agents in `download/`, with their Avotrix release signatures in `download/SIGNATURES`. The installer publishes a bundled agent on your server when the server does not have that version or a newer one yet.

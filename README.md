@@ -49,6 +49,7 @@ https://github.com/user-attachments/assets/2ebc7bae-6002-4256-91c9-f12d3b05a498
 | **Clients** | Group assets per customer, made for MSSPs |
 | **NVD + CERT-In feeds** | Daily download of new and changed CVEs and CERT-In advisories |
 | **Fix these first** | Ranks what to update by real attacks: known-exploited CVEs (CISA KEV) first, then those most likely to be exploited (EPSS) |
+| **End-of-support labels** | Shows which products no longer get security updates, or stop within 90 days, and says so in the alert mail |
 | **Dashboard and advisories** | See affected products, severities and advisories in one place |
 | **Email alerts and digests** | Gmail, Microsoft 365 (Graph or SMTP) or any SMTP server |
 | **AI remediation** | Suggested fix steps for a vulnerability, using an OpenAI-compatible provider |

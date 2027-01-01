@@ -13,6 +13,7 @@ import { useDashboardStats, useTechStackResults } from "@/hooks/useSupabaseData"
 import { getCertInToggle, setCertInToggle } from "@/lib/storage";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { FixFirstCard } from "@/components/FixFirstCard";
+import { SupportCard } from "@/components/SupportCard";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
@@ -338,6 +339,8 @@ const Dashboard = () => {
         </motion.div>
 
         <FixFirstCard limit={5} />
+
+        <SupportCard />
 
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
