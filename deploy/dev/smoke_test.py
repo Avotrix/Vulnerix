@@ -160,6 +160,25 @@ def support_dates(api, uh):
         rec(code == 200, f"{fn} answers a logged-in user", f"HTTP {code}")
 
 
+def downloads(api, uh, anon_headers):
+    """Runs both daily downloads against the real NVD and CERT-In sites and reads the state the admin sees."""
+    app = Path(sys.executable).parents[2]
+    for script in ("daily_cert_extract.py", "daily_nvd_extract.py"):
+        try:
+            run = subprocess.run([sys.executable, script], cwd=app, capture_output=True, text=True, timeout=900)
+            tail = " | ".join((run.stdout + run.stderr).strip().splitlines()[-6:])[-700:]
+            rec(run.returncode == 0, f"{script} completes", tail)
+        except subprocess.TimeoutExpired:
+            rec(False, f"{script} completes", "timed out")
+    code, body = http(f"{api}/rest/v1/rpc/download_health", {}, headers=uh)
+    states = {r["source"]: r["state"] for r in json.loads(body)} if code == 200 else {}
+    rec(states == {"nvd": "ok", "cert_in": "ok"}, "admin sees both downloads as complete", f"HTTP {code}, {states}")
+    code, body = http(f"{api}/rest/v1/rpc/download_health", {}, headers=anon_headers)
+    rec(code in (401, 403), "download state is closed to visitors", f"HTTP {code}")
+    code, body = http(f"{api}/rest/v1/rpc/claim_download_alerts", {}, headers=uh)
+    rec(code in (401, 403), "a user cannot claim the alert mails", f"HTTP {code}")
+
+
 def main():
     sb = read_env(sys.argv[1])
     anon = sb.get("ANON_KEY", "")
@@ -227,6 +246,7 @@ def main():
         limit = json.loads(body).get("asset_limit") if code == 200 else None
         rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
         support_dates(api, uh)
+        downloads(api, uh, {**h, "Authorization": f"Bearer {anon}"})
         linux_agent(api, uh)
         mac_agent(api, uh)
         windows_agent(api, uh)

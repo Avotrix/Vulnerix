@@ -14,6 +14,7 @@ import { getCertInToggle, setCertInToggle } from "@/lib/storage";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { FixFirstCard } from "@/components/FixFirstCard";
 import { SupportCard } from "@/components/SupportCard";
+import { DownloadWarning } from "@/components/DownloadWarning";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
@@ -192,6 +193,8 @@ const Dashboard = () => {
   return (
     <DashboardLayout>
       <div className="space-y-8">
+        <DownloadWarning />
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>

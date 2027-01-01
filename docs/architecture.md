@@ -27,6 +27,7 @@ Vulnerix/
   threat_intel.py                       known-exploited CVEs (KEV) and exploit chances (EPSS)
   support_dates.py                      end-of-support dates (endoflife.date)
   cert_in_*.py, daily_cert_extract.py   CERT-In download
+  download_status.py                    records how each daily download ended, for the admin warning
   deploy/docker-compose.override.yml    Vulnerix additions to the Supabase compose
   supabase/migrations/                  database schema
   supabase/functions/                   edge functions (cve-engine, send-email, send-auth-email, send-notifications, ai-remediation, delete-user)

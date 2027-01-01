@@ -12,6 +12,18 @@
 | End-of-support dates (`support_dates.py`) | once a day, started by the scheduler; retried hourly after a failure | downloads from `endoflife.date` until when products get security updates. Turn it off with `SUPPORT_DATES="off"` in `.env`. Log: `logs/support_dates.log` |
 | CERT-In daily | once a day (default 19:30 IST) | downloads new CERT-In advisories |
 
+Both CVE downloads check their own result. NVD: the CVEs published in the last 30 days are counted against NVD's own count, and the period is downloaded again when some are missing. CERT-In: the newest numbers on CERT-In's list must all be stored.
+
+### When a download fails
+
+If a run fails, stays incomplete, or does not happen (about two runs missed), admins see a warning on the Dashboard and in the Admin panel, and every admin gets a mail: once when it starts, then once a week while it lasts. The warning goes away after the next complete download. No mail is sent while mail is not set up or while notifications are turned off in Admin > Settings. A source that is turned off there is not watched.
+
+1. Read the reason in **Admin > System Health**, and the end of `logs/nvd_daily.log` or `logs/cert_daily.log`.
+2. "Could not be reached" or "HTTP 5xx": usually an outage at NVD or CERT-In. The next run picks up what was missed.
+3. "Check NVD_API_KEY": put a valid key in `.env`.
+4. "Has not run": check that the server is on at that time and that the jobs exist (`sudo crontab -l`, or Task Scheduler > Vulnerix).
+5. To try again at once: Linux `sudo .venv/bin/python daily_nvd_extract.py` or `daily_cert_extract.py`, Windows `.venv\Scripts\python daily_nvd_extract.py` or `daily_cert_extract.py`.
+
 **Change the NVD / CERT-In time in Admin > Settings**, not in cron / Task Scheduler. The scheduler rewrites those two entries every 5 minutes from the Admin settings, so hand edits come back. Times are IST; the scheduler converts them to this machine's time zone.
 
 **Linux (cron, user root).** See: `sudo crontab -l`. Edit: `sudo crontab -e`. The installer adds:

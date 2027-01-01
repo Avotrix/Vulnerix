@@ -1,17 +1,14 @@
 """Tests for support_dates.py: parsing, and the SQL functions on a throw-away PostgreSQL (skipped if none is installed)."""
-import glob
 import json
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import support_dates as sd  # noqa: E402
+from pg_server import PG, PgServer  # noqa: E402
 
 TODAY = date.today()
 
@@ -74,8 +71,6 @@ class Parse(unittest.TestCase):
         self.assertEqual(sd.name_key(" Palo Alto Networks", "PAN-OS "), "palo_alto_networks|pan_os")
 
 
-PG = sorted(glob.glob("/usr/lib/postgresql/*/bin"))[-1:]
-
 # The few objects of the real database that the migration needs.
 BASE = """
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
@@ -93,23 +88,10 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 
 
 @unittest.skipUnless(PG, "PostgreSQL server programs not installed")
-class Sql(unittest.TestCase):
+class Sql(PgServer):
     @classmethod
     def setUpClass(cls):
-        import psycopg2
-        cls.dir = tempfile.mkdtemp(prefix="vxpg")
-        cls.addClassCleanup(shutil.rmtree, cls.dir, True)
-        cls.run_as = []
-        if os.geteuid() == 0:  # PostgreSQL refuses to run as root
-            shutil.chown(cls.dir, "postgres")
-            cls.run_as = ["runuser", "-u", "postgres", "--"]
-        data = f"{cls.dir}/data"
-        cls.pg("initdb", "-D", data, "-U", "postgres", "-A", "trust", "--locale=C.UTF-8")
-        cls.addClassCleanup(cls.pg, "pg_ctl", "-D", data, "-m", "immediate", "stop")
-        cls.pg("pg_ctl", "-D", data, "-w", "-l", f"{cls.dir}/log", "-o", f"-k {cls.dir} -c listen_addresses=''", "start")
-        cls.conn = psycopg2.connect(host=cls.dir, user="postgres", dbname="postgres")
-        cls.conn.autocommit = True
-        cls.addClassCleanup(cls.conn.close)
+        super().setUpClass()
         with open(f"{ROOT}/supabase/migrations/20270102000000_support_dates.sql", encoding="utf-8") as f:
             migration = f.read()
         with cls.conn.cursor() as cur:
@@ -119,10 +101,6 @@ class Sql(unittest.TestCase):
             cur.execute("INSERT INTO tech_stack (vendor, product_name, version, org_name, email_id) VALUES ('PHP', 'php', '8.2.5', 'A', 'a@x')")
             cls.before = cls.rows("SELECT * FROM tech_stack_support('a@x')")
             cls.stored = sd.store(cur, sd.parse(feed())[1])
-
-    @classmethod
-    def pg(cls, tool, *args):
-        subprocess.run([*cls.run_as, f"{PG[0]}/{tool}", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/")
 
     @classmethod
     def rows(cls, sql, *args):

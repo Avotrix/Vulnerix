@@ -60,8 +60,7 @@ def get_connection():
         conn.autocommit = False
         return conn
     except psycopg2.OperationalError as e:
-        print(f"[ERROR] Cannot connect to PostgreSQL: {e}")
-        sys.exit(1)
+        sys.exit(f"[ERROR] Cannot connect to PostgreSQL: {e}")
 
 def item_to_row(item: dict) -> tuple:
     """Convert a parsed CERT-IN advisory dict to a DB row tuple."""

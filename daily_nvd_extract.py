@@ -60,6 +60,8 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import download_status
+
 try:
     import requests
 except ImportError:
@@ -92,6 +94,8 @@ MIN_YEAR              = 2019     # NVD floor (matches nvd_fetcher.py)
 OVERLAP_MINUTES       = 120      # safety overlap for the lastModified watermark
 BACKFILL_GAP_MINUTES  = 180      # if MAX(published) is within this of now, backfill is "done"
 WINDOW_DAYS           = 120      # NVD date-window max span per request set
+CHECK_DAYS            = 30       # the CVEs published in these last days are counted against NVD's own count
+CHECK_TOLERANCE       = 20       # NVD's clock and ours can differ by a few hours at the edges of that period
 
 # ── Load env ──────────────────────────────────────────────────────────────────
 
@@ -100,8 +104,7 @@ load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 def _require(key: str) -> str:
     val = os.getenv(key, "").strip()
     if not val:
-        print(f"[ERROR] {key} is not set in .env")
-        sys.exit(1)
+        sys.exit(f"{key} is not set in the .env file.")
     return val
 
 def load_config() -> dict:
@@ -110,11 +113,9 @@ def load_config() -> dict:
     try:
         start_year = int(start_year_raw)
     except ValueError:
-        print(f"[ERROR] NVD_START_YEAR must be a number, got: {start_year_raw}")
-        sys.exit(1)
+        sys.exit(f"NVD_START_YEAR in the .env file must be a number, got: {start_year_raw}")
     if start_year < MIN_YEAR:
-        print(f"[ERROR] NVD_START_YEAR must be {MIN_YEAR} or later, got: {start_year}")
-        sys.exit(1)
+        sys.exit(f"NVD_START_YEAR in the .env file must be {MIN_YEAR} or later, got: {start_year}")
 
     return {
         "api_key": _require("NVD_API_KEY"),
@@ -177,8 +178,7 @@ def get_connection(db_cfg: dict):
         conn.autocommit = False
         return conn
     except psycopg2.OperationalError as e:
-        print(f"[ERROR] Cannot connect to PostgreSQL: {e}")
-        sys.exit(1)
+        sys.exit(f"Cannot connect to PostgreSQL: {e}")
 
 def ensure_table(conn) -> None:
     with conn.cursor() as cur:
@@ -220,30 +220,39 @@ def _get_with_retry(api_key: str, params: dict) -> dict:
         except requests.RequestException as e:
             attempt += 1
             if attempt > MAX_RETRIES:
-                raise RuntimeError(f"Network error after {MAX_RETRIES} retries: {e}")
+                raise RuntimeError(f"NVD could not be reached after {MAX_RETRIES} retries ({download_status.reason(e)}).")
             wait = RETRY_BACKOFF_BASE * (2 ** (attempt - 1))
             print(f"\n  [WARN] Request failed ({e}); retry {attempt}/{MAX_RETRIES} in {wait}s")
             time.sleep(wait)
             continue
 
         if resp.status_code == 403:
-            print("\n[ERROR] 403 Forbidden — check NVD_API_KEY")
-            sys.exit(1)
+            raise RuntimeError("NVD refused the request (HTTP 403). Check NVD_API_KEY in the .env file.")
         if resp.status_code == 404:
+            # NVD answers a wrong or expired key with 404 and the reason in this header.
+            reason = resp.headers.get("message")
+            if reason:
+                raise RuntimeError(f"NVD refused the request: {reason} Check NVD_API_KEY in the .env file.")
             return {"vulnerabilities": [], "totalResults": 0}
         if resp.status_code in (429, 500, 502, 503, 504):
             attempt += 1
             if attempt > MAX_RETRIES:
-                raise RuntimeError(f"HTTP {resp.status_code} after {MAX_RETRIES} retries")
+                raise RuntimeError(f"NVD answered HTTP {resp.status_code} after {MAX_RETRIES} retries.")
             retry_after = resp.headers.get("Retry-After")
             wait = int(retry_after) if (retry_after and str(retry_after).isdigit()) else RETRY_BACKOFF_BASE * (2 ** (attempt - 1))
             print(f"\n  [WARN] HTTP {resp.status_code}; retry {attempt}/{MAX_RETRIES} in {wait}s")
             time.sleep(wait)
             continue
         if resp.status_code != 200:
-            raise RuntimeError(f"Unexpected HTTP {resp.status_code}: {resp.text[:200]}")
+            raise RuntimeError(f"NVD answered HTTP {resp.status_code}: {resp.text[:200]}")
 
-        return resp.json()
+        try:
+            data = resp.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or "totalResults" not in data:
+            raise RuntimeError("NVD sent an answer that is not CVE data.")
+        return data
 
 # ── Transform (same mapping as nvd_fetcher.py) ──────────────────────────────────
 
@@ -357,8 +366,11 @@ def fetch_and_store_window(conn, api_key: str, date_field: str,
         fetched = params["startIndex"] + len(chunk)
         print(f"\r  [{date_field}] {fetched}/{total_results} fetched, {upserted} upserted...", end="", flush=True)
 
-        if fetched >= total_results or not chunk:
+        if fetched >= total_results:
             break
+        if not chunk:
+            print()
+            raise RuntimeError(f"NVD sent only {fetched} of {total_results} CVEs.")
         params["startIndex"] = fetched
         time.sleep(RATE_LIMIT_DELAY)
 
@@ -377,6 +389,38 @@ def fetch_and_store_range(conn, api_key: str, date_field: str,
         ws = we + timedelta(seconds=1)
         time.sleep(RATE_LIMIT_DELAY)
     return total
+
+# ── Completeness check ─────────────────────────────────────────────────────────
+
+def count_published(conn, start_dt: datetime, end_dt: datetime) -> int:
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM nvd_cves WHERE published BETWEEN %s AND %s;", (start_dt, end_dt))
+        return cur.fetchone()[0]
+
+def check_recent(conn, api_key: str, start_year: int, now: datetime) -> int:
+    """Compare the number of recently published CVEs with NVD's own count, and download the period again when
+    some are missing. This finds gaps that no request reported. Returns the rows downloaded again."""
+    start = max(now - timedelta(days=CHECK_DAYS), datetime(start_year, 1, 1, tzinfo=timezone.utc))
+    end = now - timedelta(days=1)
+    if end - start < timedelta(days=3):
+        return 0  # 1 January of the first year: nothing to compare yet
+    expected = _get_with_retry(api_key, {
+        "pubStartDate": start.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "pubEndDate":   end.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "resultsPerPage": 1, "startIndex": 0,
+    })["totalResults"]
+    have = count_published(conn, start, end)
+    print(f"[Daily NVD] Check: {have} CVEs published {start:%d %b} to {end:%d %b} stored, NVD has {expected}.")
+    if expected == 0:
+        raise RuntimeError(f"NVD lists no CVEs at all for the last {CHECK_DAYS} days, so its answers can't be trusted.")
+    if expected - have <= CHECK_TOLERANCE:
+        return 0
+    print(f"[Daily NVD] {expected - have} CVEs are missing, downloading this period again...")
+    stored = fetch_and_store_window(conn, api_key, "pub", start, end, set())
+    have = count_published(conn, start, end)
+    if expected - have > CHECK_TOLERANCE:
+        raise RuntimeError(f"{expected - have} of the {expected} CVEs published in the last {CHECK_DAYS} days are missing.")
+    return stored
 
 # ── Main ────────────────────────────────────────────────────────────────────────
 
@@ -449,7 +493,7 @@ def main():
     if args.dry_run:
         print("[Daily NVD] Dry run — no fetch performed.")
         conn.close()
-        return
+        return None
 
     seen_ids: set = set()
     total = 0
@@ -460,6 +504,7 @@ def main():
 
     print("[Daily NVD] Running PART 2 (incremental by lastModified)...")
     total += fetch_and_store_range(conn, api_key, "mod", mod_start, now, seen_ids)
+    total += check_recent(conn, api_key, start_year, now)
 
     try:
         _nv = f"{total} new CVEs ingested on " + __import__("datetime").datetime.now().strftime("%d %b %Y %H:%M")
@@ -477,7 +522,8 @@ def main():
     conn.close()
     print(f"\n[Daily NVD] Done. {total} CVE(s) inserted/updated this run "
           f"({len(seen_ids)} unique cve_ids processed).")
+    return []
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(download_status.run("nvd", main))

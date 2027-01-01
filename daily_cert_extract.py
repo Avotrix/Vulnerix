@@ -39,7 +39,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
-from cert_in_db import get_connection, upsert_items, get_max_civn_number
+import download_status
+from cert_in_db import get_connection, upsert_items, get_existing_civns, get_max_civn_number
 
 BASE_URL = "https://www.cert-in.org.in/s2cMainServlet"
 HEADERS  = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
@@ -150,32 +151,72 @@ def years_to_check(today):
         return [today.year - 1, today.year]
     return [today.year]
 
+def fetch_advisory(civn):
+    """One advisory, or None when CERT-In has no such number. Raises when CERT-In can't be read."""
+    url = f"{BASE_URL}?pageid=PUBVLNOTES01&VLCODE={civn}"
+    print(f"  Checking {civn}...", end="", flush=True)
+    try:
+        if civn not in fetch_page(url):
+            print(" not found.")
+            return None
+        print(" found! Parsing...")
+        item = parse_vulnerability(url)
+    except Exception as e:
+        print(f" ERROR: {e}")
+        raise
+    time.sleep(random.uniform(1, 2))
+    return item
+
 def find_new(year, last_num, lookahead):
-    """Advisories of one year after last_num. Stops at the first number that does not exist yet."""
+    """(advisories of one year after last_num, problem or None). Stops at the first number that does not exist
+    yet. Also stops at one that can't be read: storing a later one would make the next run skip it for good."""
     items = []
     for num in range(last_num + 1, last_num + lookahead + 1):
         civn = f"CIVN-{year}-{str(num).zfill(4)}"
-        url = f"{BASE_URL}?pageid=PUBVLNOTES01&VLCODE={civn}"
-        print(f"  Checking {civn}...", end="", flush=True)
-
         try:
-            html = fetch_page(url)
+            item = fetch_advisory(civn)
         except Exception as e:
-            print(f" ERROR: {e}")
-            continue
-
-        if civn not in html:
-            print(" not found. Stopping.")
+            return items, f"{civn} could not be read from CERT-In ({download_status.reason(e)})."
+        if item is None:
             break
+        items.append(item)
+    return items, None
 
-        print(" found! Parsing...")
+# ── Completeness check ────────────────────────────────────────────────────────
+
+def listed_civns(year):
+    """Numbers on the first page of CERT-In's own list of the year: the newest 20 or so."""
+    html = fetch_page(BASE_URL, {"pageid": "VLNLIST02", "year": str(year)})
+    return sorted(set(re.findall(rf"CIVN-{year}-\d{{4,}}", html)))
+
+def find_missed(year, known, last_num, today):
+    """(advisories, problems): what CERT-In's list of the year has and `known` has not. This finds advisories that
+    counting up did not reach, for example after a number that CERT-In never published."""
+    try:
+        listed = listed_civns(year)
+    except Exception as e:
+        return [], [f"CERT-In's list of {year} advisories could not be read ({download_status.reason(e)})."]
+    if not listed:
+        if year == today.year and today.month == 1 and not any(c.startswith(f"CIVN-{year}-") for c in known):
+            return [], []  # the new year has no advisories yet
+        return [], [f"CERT-In's list of {year} advisories is empty or has changed, so new ones may be missed."]
+    # The list page only has the newest numbers, so the ones between our last and the listed ones are tried too.
+    numbers = {int(c.split("-")[2]) for c in listed}
+    numbers |= set(range(last_num + 1, max(numbers)))
+    items, unread = [], []
+    for num in sorted(numbers):
+        civn = f"CIVN-{year}-{str(num).zfill(4)}"
+        if civn in known:
+            continue
         try:
-            items.append(parse_vulnerability(url))
+            item = fetch_advisory(civn)
         except Exception as e:
-            print(f"  [ERROR] Parsing {civn}: {e}")
-
-        time.sleep(random.uniform(1, 2))
-    return items
+            return items, [f"{civn} could not be read from CERT-In ({download_status.reason(e)})."]  # as in find_new
+        if item is not None:
+            items.append(item)
+        elif civn in listed:
+            unread.append(civn)
+    return items, [f"CERT-In lists {', '.join(unread)}, but the advisory page could not be read."] if unread else []
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
@@ -190,8 +231,10 @@ def main():
         LOOKAHEAD = args.lookahead
     conn = get_connection()
 
-    new_items = []
-    for year in years_to_check(__import__("datetime").date.today()):
+    new_items, problems = [], []
+    today = __import__("datetime").date.today()
+    known = set() if args.dry_run else get_existing_civns(conn)
+    for year in years_to_check(today):
         # Find the highest CIVN number already in DB for this year
         last_num = get_max_civn_number(conn, str(year))
         print(f"[CERT-IN Daily] Last CIVN in DB: CIVN-{year}-{str(last_num).zfill(4) if last_num else 'none'}")
@@ -200,15 +243,24 @@ def main():
         if not last_num and str(year) != YEAR:
             continue  # no advisories of last year here: cert_in_past_data_extract.py loads those
         print(f"[CERT-IN Daily] Checking next {LOOKAHEAD} CIVNs from {last_num + 1}...")
-        new_items += find_new(year, last_num, LOOKAHEAD)
+        items, problem = find_new(year, last_num, LOOKAHEAD)
+        new_items += items
+        if problem:
+            problems.append(problem)
+            continue  # CERT-In can't be read right now; the next run starts at the same number
+        missed, more = find_missed(year, known | {i["civn_name"] for i in items}, last_num, today)
+        new_items += missed
+        problems += more
     if args.dry_run:
         print("[CERT-IN Daily] Dry run - DB connection OK, nothing fetched.")
         conn.close()
-        return
+        return None
 
-    if not new_items:
+    inserted = upsert_items(conn, new_items) if new_items else 0
+    if not problems:  # problems are logged by download_status
         try:
-            _nv = "No new advisories on " + __import__("datetime").datetime.now().strftime("%d %b %Y %H:%M")
+            _now = __import__("datetime").datetime.now().strftime("%d %b %Y %H:%M")
+            _nv = f"{inserted} new CIVN ingested, latest CIVN-{YEAR}, on {_now}" if inserted else f"No new advisories on {_now}"
             with conn.cursor() as _c:
                 _c.execute("SELECT new_value FROM admin_audit_logs WHERE source=%s AND new_value IS NOT NULL ORDER BY created_at DESC LIMIT 1", ("cert_daily",))
                 _row=_c.fetchone(); _prev=_row[0] if _row else "-"
@@ -216,22 +268,9 @@ def main():
             conn.commit()
         except Exception as _e:
             print(f"[CERT-IN Daily] log write failed: {_e}")
-        print("[CERT-IN Daily] No new advisories found.")
-        conn.close()
-        return
-
-    inserted = upsert_items(conn, new_items)
-    try:
-        _nv = f"{inserted} new CIVN ingested, latest CIVN-{YEAR}, on " + __import__("datetime").datetime.now().strftime("%d %b %Y %H:%M")
-        with conn.cursor() as _c:
-            _c.execute("SELECT new_value FROM admin_audit_logs WHERE source=%s AND new_value IS NOT NULL ORDER BY created_at DESC LIMIT 1", ("cert_daily",))
-            _row=_c.fetchone(); _prev=_row[0] if _row else "-"
-            _c.execute("INSERT INTO admin_audit_logs (source, status, summary, previous_value, new_value, action_performed, page_affected, created_at) VALUES (%s,%s,%s,%s,%s,%s,%s, now())", ("cert_daily","OK",_nv,_prev,_nv,"cert_daily","system"))
-        conn.commit()
-    except Exception as _e:
-        print(f"[CERT-IN Daily] log write failed: {_e}")
     conn.close()
-    print(f"[CERT-IN Daily] Done. {inserted} new advisories upserted into cert_in_cves.")
+    print(f"[CERT-IN Daily] Done. {inserted} new advisories upserted into cert_in_cves." if inserted else "[CERT-IN Daily] No new advisories found.")
+    return problems
 
 if __name__ == "__main__":
-    main()
+    sys.exit(download_status.run("cert_in", main))
