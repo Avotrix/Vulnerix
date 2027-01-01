@@ -41,7 +41,7 @@ const Advisories = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [vendorFilter, setVendorFilter] = useState<string>("all");
-  const [dateFilter, setDateFilter] = useState<string>("7"); // "1" | "7" | "15" | "30" | "custom" | "all"
+  const [dateFilter, setDateFilter] = useState<string>("all"); // "1" | "7" | "15" | "30" | "custom" | "all"
   const [customDays, setCustomDays] = useState<string>("");
   const [currentPage, setCurrentPage] = useState(1);
   const [emailStatuses, setEmailStatuses] = useState<Record<string, string>>({});
