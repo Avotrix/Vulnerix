@@ -44,6 +44,7 @@ from cert_in_db import get_connection, upsert_items, get_max_civn_number
 BASE_URL = "https://www.cert-in.org.in/s2cMainServlet"
 HEADERS  = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
 YEAR     = str(__import__("datetime").date.today().year)  # current year
+PREVIOUS_YEAR_UNTIL_MONTH = 2  # January and February: last year's numbers are checked too
 LOOKAHEAD = 50             # how many sequential CIVNs to check ahead
 
 # ── HTTP helpers ──────────────────────────────────────────────────────────────
@@ -141,34 +142,20 @@ def parse_vulnerability(url: str) -> dict:
         "raw_text_preview":   flat[:1500],
     }
 
-# ── Main ──────────────────────────────────────────────────────────────────────
+# ── Which numbers to check ────────────────────────────────────────────────────
 
-def main():
-    global LOOKAHEAD
-    import argparse
-    ap = argparse.ArgumentParser(description="CERT-IN daily extractor: fetches CIVN advisories newer than the last one in the DB.")
-    ap.add_argument("--dry-run", action="store_true", help="check the DB connection and show the last CIVN, fetch nothing")
-    ap.add_argument("--lookahead", type=int, default=None, help="how many next CIVN numbers to try (default %s)" % LOOKAHEAD)
-    args = ap.parse_args()
-    if args.lookahead:
-        LOOKAHEAD = args.lookahead
-    conn = get_connection()
+def years_to_check(today):
+    """Years whose CIVN numbers are checked. CERT-In can still publish last year's numbers after New Year."""
+    if today.month <= PREVIOUS_YEAR_UNTIL_MONTH:
+        return [today.year - 1, today.year]
+    return [today.year]
 
-    # Find the highest CIVN number already in DB for this year
-    last_num = get_max_civn_number(conn, YEAR)
-    print(f"[CERT-IN Daily] Last CIVN in DB: CIVN-{YEAR}-{str(last_num).zfill(4) if last_num else 'none'}")
-    if args.dry_run:
-        print("[CERT-IN Daily] Dry run - DB connection OK, nothing fetched.")
-        conn.close()
-        return
-    print(f"[CERT-IN Daily] Checking next {LOOKAHEAD} CIVNs from {last_num + 1}...")
-
-    to_check = [f"CIVN-{YEAR}-{str(last_num + i).zfill(4)}" for i in range(1, LOOKAHEAD + 1)]
-
-    new_items = []
-
-    for civn in to_check:
-        url = f"https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01&VLCODE={civn}"
+def find_new(year, last_num, lookahead):
+    """Advisories of one year after last_num. Stops at the first number that does not exist yet."""
+    items = []
+    for num in range(last_num + 1, last_num + lookahead + 1):
+        civn = f"CIVN-{year}-{str(num).zfill(4)}"
+        url = f"{BASE_URL}?pageid=PUBVLNOTES01&VLCODE={civn}"
         print(f"  Checking {civn}...", end="", flush=True)
 
         try:
@@ -183,12 +170,41 @@ def main():
 
         print(" found! Parsing...")
         try:
-            item = parse_vulnerability(url)
-            new_items.append(item)
+            items.append(parse_vulnerability(url))
         except Exception as e:
             print(f"  [ERROR] Parsing {civn}: {e}")
 
         time.sleep(random.uniform(1, 2))
+    return items
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+def main():
+    global LOOKAHEAD
+    import argparse
+    ap = argparse.ArgumentParser(description="CERT-IN daily extractor: fetches CIVN advisories newer than the last one in the DB.")
+    ap.add_argument("--dry-run", action="store_true", help="check the DB connection and show the last CIVN, fetch nothing")
+    ap.add_argument("--lookahead", type=int, default=None, help="how many next CIVN numbers to try (default %s)" % LOOKAHEAD)
+    args = ap.parse_args()
+    if args.lookahead:
+        LOOKAHEAD = args.lookahead
+    conn = get_connection()
+
+    new_items = []
+    for year in years_to_check(__import__("datetime").date.today()):
+        # Find the highest CIVN number already in DB for this year
+        last_num = get_max_civn_number(conn, str(year))
+        print(f"[CERT-IN Daily] Last CIVN in DB: CIVN-{year}-{str(last_num).zfill(4) if last_num else 'none'}")
+        if args.dry_run:
+            continue
+        if not last_num and str(year) != YEAR:
+            continue  # no advisories of last year here: cert_in_past_data_extract.py loads those
+        print(f"[CERT-IN Daily] Checking next {LOOKAHEAD} CIVNs from {last_num + 1}...")
+        new_items += find_new(year, last_num, LOOKAHEAD)
+    if args.dry_run:
+        print("[CERT-IN Daily] Dry run - DB connection OK, nothing fetched.")
+        conn.close()
+        return
 
     if not new_items:
         try:
