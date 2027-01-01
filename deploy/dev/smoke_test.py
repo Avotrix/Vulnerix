@@ -170,6 +170,17 @@ def downloads(api, uh, anon_headers):
             rec(run.returncode == 0, f"{script} completes", tail)
         except subprocess.TimeoutExpired:
             rec(False, f"{script} completes", "timed out")
+    # This install starts at the current year. Counting from last year makes 30 days of CVEs look missing early in
+    # January: the first run must load them, and the second must then agree with NVD's own count.
+    env = {**os.environ, "NVD_START_YEAR": str(time.gmtime().tm_year - 1)}
+    checks = []
+    for _ in range(2):
+        try:
+            run = subprocess.run([sys.executable, "daily_nvd_extract.py"], cwd=app, env=env, capture_output=True, text=True, timeout=900)
+            checks.append([line for line in run.stdout.splitlines() if "Check:" in line or "missing" in line or "ERROR" in line])
+        except subprocess.TimeoutExpired:
+            checks.append(["timed out"])
+    rec(len(checks[1]) == 1 and "Check:" in checks[1][0], "stored CVEs agree with NVD's own count", str(checks))
     code, body = http(f"{api}/rest/v1/rpc/download_health", {}, headers=uh)
     states = {r["source"]: r["state"] for r in json.loads(body)} if code == 200 else {}
     rec(states == {"nvd": "ok", "cert_in": "ok"}, "admin sees both downloads as complete", f"HTTP {code}, {states}")
