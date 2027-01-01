@@ -212,6 +212,28 @@ const fixFirstCandidates = (): Row[] => {
   ].filter((r) => tierOf(r));
 };
 
+// ---- End of support (dates of endoflife.date, January 2027) ----
+const SUPPORT: Record<string, [label: string, cycle: string, ends: string, slug: string]> = {
+  "FortiOS": ["FortiOS", "7.2", "2026-09-30", "fortios"],
+  "Tomcat": ["Apache Tomcat", "9.0", "2027-03-31", "tomcat"],
+  "Chrome": ["Google Chrome", "137", "2025-06-24", "chrome"],
+  "PAN-OS": ["Palo Alto Networks PAN-OS", "11.1", "2027-05-03", "pan-os"],
+  "PostgreSQL": ["PostgreSQL", "16", "2028-11-09", "postgresql"],
+  "Backup & Replication": ["Veeam Backup & Replication", "12", "2027-02-28", "veeam-backup-and-replication"],
+  "vCenter Server": ["VMware vCenter", "8.0", "2027-10-11", "vmware-vcenter"],
+  "NGINX": ["nginx", "1.26", "2025-04-23", "nginx"],
+  "win11": ["Microsoft Windows", "11-24h2-w", "2026-10-13", "windows"],
+  "server": ["Microsoft Windows Server", "2022", "2031-10-14", "windows-server"],
+  "ubuntu": ["Ubuntu", "24.04", "2029-05-31", "ubuntu"],
+};
+const supportStatus = (key: string): Row => {
+  const found = SUPPORT[key];
+  if (!found) return { status: null, label: null, cycle: null, ends_on: null, extended_until: null, link: null };
+  const [label, cycle, ends_on, slug] = found;
+  const days = (Date.parse(ends_on) - Date.now()) / 86_400_000;
+  return { status: days < -1 ? "ended" : days <= 90 ? "soon" : "supported", label, cycle, ends_on, extended_until: null, link: `https://endoflife.date/${slug}` };
+};
+
 /** Tables the demo can read. Rows are built on every read, so "online" and "2 days ago" stay true. */
 export const TABLES: Record<string, () => Row[]> = {
   tech_stack: techStack,
@@ -235,6 +257,12 @@ const FREE = { plan: "free", name: "Free", asset_limit: 25, report_frequency: "m
 export const FUNCTIONS: Record<string, (args: Row) => unknown> = {
   can_use_assets: () => true,
   fix_first_candidates: fixFirstCandidates,
+  tech_stack_support: () => techStack().map((t) => ({ ...t, product: t.product_name, ...supportStatus(String(t.product_name)) })),
+  asset_os_support: () => PCS.map((pc, i) => ({ agent_id: pcId(i), ...supportStatus(pc.os) })).filter((s: Row) => s.status),
+  asset_software_support: ({ p_agent_id }) => {
+    const pc = PCS.find((_, i) => pcId(i) === p_agent_id);
+    return pc && pc.os !== "ubuntu" && pc.software.includes(CHROME) ? [{ software_name: CHROME.name, version: CHROME.version, ...supportStatus("Chrome") }] : [];
+  },
   cve_threat_intel_for: ({ p_cve_ids }) => (p_cve_ids as string[]).filter((id) => CVES[id]).map(threatIntel),
   asset_counts: () => PCS.map((pc, i) => ({
     agent_id: pcId(i), software_count: pc.software.length, vuln_count: pc.software.reduce((n, s) => n + (s.cves?.length ?? 0), 0),

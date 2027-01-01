@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { 
   Package, Search, Edit2, Trash2, Mail, Plus, Upload, Loader2, Download
@@ -25,6 +26,9 @@ import ManualTechStackModal from "@/components/modals/ManualTechStackModal";
 import EditTechStackModal from "@/components/modals/EditTechStackModal";
 import { useToast } from "@/hooks/use-toast";
 import { useCVEEngine } from "@/hooks/useCVEEngine";
+import { useTechStackSupport } from "@/hooks/useSupport";
+import { SupportBadge } from "@/components/SupportBadge";
+import { type KnownSupport, needsAttention } from "@/lib/support";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -90,6 +94,14 @@ const TechStack = () => {
   } = useTechStacks();
   
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const attentionOnly = searchParams.get("support") === "attention";
+  const { data: support = [] } = useTechStackSupport(techStacks.map((s) => `${s.id}:${s.vendorName}:${s.productName}:${s.productVersion}`).join());
+  const supportOf = useMemo(
+    () => new Map(support.map((s) => [s.id, s.status ? (s as KnownSupport) : null])),
+    [support],
+  );
+  const attention = useMemo(() => new Set(support.filter(needsAttention).map((s) => s.id)), [support]);
   const [editingStack, setEditingStack] = useState<TechStackType | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -149,12 +161,12 @@ const TechStack = () => {
     toast({ title: "Export ready", description: `${techStacks.length} products exported as ${format.toUpperCase()}.` });
   };
 
-  const filteredStacks = techStacks.filter(stack => 
+  const filteredStacks = techStacks.filter(stack => (!attentionOnly || attention.has(stack.id)) && (
     stack.vendorName.toLowerCase().includes(searchQuery.toLowerCase()) ||
     stack.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
     stack.productVersion.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (stack.organization?.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  ));
 
   const handleEdit = (stack: TechStackType) => {
     setEditingStack(stack);
@@ -423,14 +435,25 @@ const TechStack = () => {
         </div>
 
         {/* Search */}
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by organization, vendor, product, or version..."
-            className="pl-10"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by organization, vendor, product, or version..."
+              className="pl-10"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          {(attention.size > 0 || attentionOnly) && (
+            <Button
+              variant={attentionOnly ? "default" : "outline"}
+              aria-pressed={attentionOnly}
+              onClick={() => setSearchParams(attentionOnly ? {} : { support: "attention" })}
+            >
+              Support ended or ending soon ({attention.size})
+            </Button>
+          )}
         </div>
 
         {/* Table */}
@@ -486,6 +509,7 @@ const TechStack = () => {
                           <div>
                             <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">{stack.productVersion}</span>
                           </div>
+                          <SupportBadge support={supportOf.get(stack.id)} />
                           <div className="text-muted-foreground">{stack.organization || '-'}</div>
                           <EmailDisplay emailList={stack.emailList || stack.emailId} />
                         </div>
@@ -502,6 +526,7 @@ const TechStack = () => {
                       <span className="font-mono text-sm bg-muted px-2 py-1 rounded">
                         {stack.productVersion}
                       </span>
+                      <div className="mt-1.5"><SupportBadge support={supportOf.get(stack.id)} /></div>
                     </td>
                     
                     {/* Email */}
@@ -564,9 +589,9 @@ const TechStack = () => {
               <Package className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
               <h3 className="text-lg font-medium mb-2">No products found</h3>
               <p className="text-muted-foreground mb-4">
-                {searchQuery ? 'Try a different search term' : 'Upload your tech stack to get started'}
+                {attentionOnly ? 'None of these products has support ending soon' : searchQuery ? 'Try a different search term' : 'Upload your tech stack to get started'}
               </p>
-              {!searchQuery && (
+              {!searchQuery && !attentionOnly && (
                 <div className="flex items-center justify-center gap-3">
                   <Button data-demo-lock variant="outline" onClick={() => setIsManualModalOpen(true)}>
                     <Plus className="h-4 w-4 mr-2" />

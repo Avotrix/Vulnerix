@@ -24,7 +24,7 @@ There is no database change.
 
 ## The sample data
 
-The companies, people and PCs are invented. The CVEs are real: scores, descriptions and fixed versions come from the CVE Program records, and the CERT-In note numbers were checked on cert-in.org.in. Exploit data comes from CISA KEV and EPSS by FIRST, as of 2026-12-30. Only the "last modified" dates are moved, so the demo always looks current.
+The companies, people and PCs are invented. The CVEs are real: scores, descriptions and fixed versions come from the CVE Program records, and the CERT-In note numbers were checked on cert-in.org.in. Exploit data comes from CISA KEV and EPSS by FIRST, as of 2026-12-30, and end-of-support dates from endoflife.date, as of 2027-01-01. Only the "last modified" dates are moved, so the demo always looks current.
 
 The data is in `src/demo/data.ts` and `src/demo/cves.json`. When a page starts to read a new table or database function, add sample rows there; `tests/demo.test.tsx` opens every page and fails if something is missing.
 

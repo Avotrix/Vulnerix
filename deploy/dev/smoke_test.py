@@ -145,6 +145,21 @@ def windows_agent(api, uh):
     rec(bool(want) and got == want, "Windows MSI downloads with the right checksum", f"HTTP {code}")
 
 
+def support_dates(api, uh):
+    """Downloads the real end-of-support data with the installed copy and asks the API about old versions."""
+    app = Path(sys.executable).parents[2]  # <app>/.venv/bin/python
+    run = subprocess.run([sys.executable, "support_dates.py", "--force"], cwd=app, capture_output=True, text=True, timeout=180)
+    rec(run.returncode == 0, "end-of-support dates download", (run.stdout + run.stderr).strip().splitlines()[-1:] or "")
+    rpc = f"{api}/rest/v1/rpc"
+    code, body = http(f"{rpc}/support_status", {"p_slugs": ["php"], "p_version": "8.1.2"}, headers=uh)
+    rec(code == 200 and [r["status"] for r in json.loads(body)] == ["ended"], "PHP 8.1 is shown as no longer supported", f"HTTP {code}")
+    code, body = http(f"{rpc}/support_status_os", {"p_name": "Microsoft Windows 10 Pro", "p_release": "22H2"}, headers=uh)
+    rec(code == 200 and [r["status"] for r in json.loads(body)] == ["ended"], "Windows 10 is shown as no longer supported", f"HTTP {code}")
+    for fn in ("tech_stack_support", "asset_os_support"):
+        code, _ = http(f"{rpc}/{fn}", {}, headers=uh)
+        rec(code == 200, f"{fn} answers a logged-in user", f"HTTP {code}")
+
+
 def main():
     sb = read_env(sys.argv[1])
     anon = sb.get("ANON_KEY", "")
@@ -211,6 +226,7 @@ def main():
         code, body = http(f"{api}/rest/v1/rpc/profile_plan_usage", {}, headers=uh)
         limit = json.loads(body).get("asset_limit") if code == 200 else None
         rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
+        support_dates(api, uh)
         linux_agent(api, uh)
         mac_agent(api, uh)
         windows_agent(api, uh)

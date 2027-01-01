@@ -7,6 +7,7 @@
 ```
 NVD API ----> nvd_fetcher.py / daily_nvd_extract.py ---> nvd_cves (+ learned product names)
 CISA KEV, EPSS -> threat_intel.py ---> cve_threat_intel --> "Fix these first" and exploit labels
+endoflife.date --> support_dates.py --> support_* tables --> end-of-support labels and mail section
 CERT-In ----> daily_cert_extract.py / cert_in_past_data_extract.py ---> cert_in_cves
                                                    |
 Web app (React) --> tech_stack --> cve-engine (edge function) --> tech_stack_results --> Dashboard / Advisories
@@ -24,6 +25,7 @@ Vulnerix/
   global_scheduler.sh / .ps1            5-minute scheduler (Linux / Windows)
   nvd_fetcher.py, daily_nvd_extract.py  NVD download (first / daily)
   threat_intel.py                       known-exploited CVEs (KEV) and exploit chances (EPSS)
+  support_dates.py                      end-of-support dates (endoflife.date)
   cert_in_*.py, daily_cert_extract.py   CERT-In download
   deploy/docker-compose.override.yml    Vulnerix additions to the Supabase compose
   supabase/migrations/                  database schema

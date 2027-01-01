@@ -13,8 +13,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      // Deno import of the edge functions; tests replace it with vi.mock.
+      // Deno imports of the edge functions; tests replace them with vi.mock.
       "npm:nodemailer": path.resolve(__dirname, "./tests/nodemailer.stub.ts"),
+      "npm:exceljs": path.resolve(__dirname, "./tests/exceljs.stub.ts"),
     },
   },
 });
