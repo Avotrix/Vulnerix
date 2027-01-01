@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **CERT-In around New Year:** in January and February the daily download also checks last year's advisory numbers. Before, an advisory published after 1 January with last year's number was missed.
+
 ## v3.2.2 (December 2026)
 
 Vulnerix v3.2.2 shows which programs to update first, makes Linux results match what the distribution says is still open, adds Excel reports and sign-in alerts, and limits Assets and Clients to admins.
