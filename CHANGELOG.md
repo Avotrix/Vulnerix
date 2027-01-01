@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.1 (January 2027)
+
+Vulnerix v3.3.1 shows all advisories by default.
+
+- **Advisories:** the page now opens with all your advisories. Before, it showed only those changed in the last 7 days. The time filter is still there to narrow the list. Alert mails are unchanged.
+- **Upgrading:** run the installer again as usual. There are no database changes.
+
 ## v3.3.0 (January 2027)
 
 Vulnerix v3.3.0 shows which products, operating systems and programs no longer get security updates, on the web pages and in the alert mails.

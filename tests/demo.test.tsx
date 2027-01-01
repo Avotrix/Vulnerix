@@ -122,6 +122,11 @@ describe("demo app", () => {
     expect(localStorage.getItem("sb-real-auth-token")).toBe("keep");
   }, 15_000);
 
+  it("the Advisories page opens with all advisories, not only recent ones", async () => {
+    open("/advisories");
+    expect((await screen.findAllByText("All Time", undefined, { timeout: 5000 })).length).toBeGreaterThan(0);
+  }, 15_000);
+
   it.each([
     ["/tech-stack", "Add Manually"],
     ["/tech-stack", "Upload File"],
