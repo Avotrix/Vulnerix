@@ -202,7 +202,7 @@ const TOKEN_COLUMNS =
 // Callers pass a factory returning a query ordered by a unique key (ending in id) so pages never overlap.
 const PAGE = 1000;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function fetchAll<T>(build: () => any): Promise<T[]> {
+export async function fetchAll<T>(build: () => any): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const rows = unwrap<T[]>(await build().range(from, from + PAGE - 1));

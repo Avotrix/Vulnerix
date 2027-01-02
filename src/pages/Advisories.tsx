@@ -25,6 +25,7 @@ import { useTechStackResults, useTechStacks } from "@/hooks/useSupabaseData";
 import { useThreatIntel } from "@/hooks/useFixFirst";
 import { ExploitBadges } from "@/components/ExploitBadges";
 import { getCertInToggle } from "@/lib/storage";
+import { sevRank } from "@/lib/reportData";
 import { Advisory, TechStack } from "@/lib/mockData";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useToast } from "@/hooks/use-toast";
@@ -108,7 +109,10 @@ const Advisories = () => {
         return new Date(advisory.lastModified) >= cutoff;
       })();
       return matchesSearch && matchesSeverity && matchesVendor && matchesDate;
-    });
+    })
+      // Critical, High, Medium, Low, then anything else (Info). The list arrives newest first and
+      // the sort is stable, so each severity stays newest first.
+      .sort((a, b) => sevRank(b.Severity) - sevRank(a.Severity));
   }, [baseAdvisories, searchQuery, severityFilter, vendorFilter, dateFilter, customDays]);
 
   const totalPages = Math.ceil(filteredAdvisories.length / ITEMS_PER_PAGE);
