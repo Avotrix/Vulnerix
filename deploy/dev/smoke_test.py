@@ -155,6 +155,9 @@ def support_dates(api, uh):
     rec(code == 200 and [r["status"] for r in json.loads(body)] == ["ended"], "PHP 8.1 is shown as no longer supported", f"HTTP {code}")
     code, body = http(f"{rpc}/support_status_os", {"p_name": "Microsoft Windows 10 Pro", "p_release": "22H2"}, headers=uh)
     rec(code == 200 and [r["status"] for r in json.loads(body)] == ["ended"], "Windows 10 is shown as no longer supported", f"HTTP {code}")
+    for vendor, name, slug in (("Microsoft", "SharePoint", "sharepoint"), ("Portainer", "Portainer", "portainer")):
+        code, body = http(f"{rpc}/support_slugs", {"p_vendor": vendor, "p_product": name}, headers=uh)
+        rec(code == 200 and json.loads(body) == [slug], f"support dates found for {vendor} {name}", f"HTTP {code}")
     for fn in ("tech_stack_support", "asset_os_support"):
         code, _ = http(f"{rpc}/{fn}", {}, headers=uh)
         rec(code == 200, f"{fn} answers a logged-in user", f"HTTP {code}")

@@ -38,7 +38,7 @@ The kernel (`linux-image-*` and the other kernel packages) is not matched: upstr
 
 ## End of support
 
-An operating system, or a program on Windows and macOS, that no longer gets security updates is labelled "Support ended", and "Support ends in N days" in the last 90 days. The dates come from [endoflife.date](https://endoflife.date). Programs that are not labelled may simply have no data there.
+An operating system, or a program on Windows and macOS, that no longer gets security updates is labelled "Support ended", and "Support ends in N days" in the last 90 days. The dates come from [endoflife.date](https://endoflife.date) and, for a few products, from the maker's own page; the label links to the source. Programs that are not labelled may simply have no data there.
 
 On Linux only the distribution itself is labelled: it keeps patching packages whose original maker has stopped.
 

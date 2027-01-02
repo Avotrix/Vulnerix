@@ -21,7 +21,7 @@ export const SupportBadge = ({ support, problemsOnly, plain }: { support?: Suppo
   const text = (
     <span
       className={cn("inline-flex items-center gap-1 text-xs whitespace-nowrap", TONE[support.status])}
-      title={`${support.label} ${support.cycle}: ${support.status === "ended" ? "no more security updates from the maker" : "security updates from the maker"}. Source: endoflife.date`}
+      title={`${support.label} ${support.cycle}: ${support.status === "ended" ? "no more security updates from the maker" : "security updates from the maker"}. Source: ${support.link ? new URL(support.link).hostname : "endoflife.date"}`}
     >
       {support.status !== "supported" && <CalendarX2 className="h-3 w-3" />}
       {supportText(support)}

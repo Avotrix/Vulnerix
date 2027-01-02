@@ -1,0 +1,70 @@
+{
+  "about": "End-of-support dates that endoflife.date does not have, read from the makers' own pages. Used by support_dates.py; docs/operations.md explains how to add one. releases: [release line, last day of security updates]; true = ended, no date given; false = supported, no end announced. 'checked' is the day the source page was read: after 180 days without a new check, lines marked false are left out and show as unknown.",
+  "products": [
+    {
+      "name": "sophos-firewall", "label": "Sophos Firewall", "checked": "2027-01-01",
+      "link": "https://docs.sophos.com/nsg/product-retirement-calendar/index.html",
+      "names": ["sophos:firewall", "sophos:firewall_firmware", "sophos:firewall_os", "sophos:sfos", "sophos:xg_firewall", "sophos:xg_firewall_firmware", "sophos:xgs_firewall"],
+      "releases": [
+        ["15", "2018-03-01"], ["16", "2019-08-20"], ["17", "2020-08-31"], ["17.5", "2021-11-30"], ["18.0", "2022-07-31"], ["18.5", "2025-04-30"],
+        ["19.0.0", "2023-06-30"], ["19.0.1", "2023-06-30"], ["19.0.3", "2024-04-30"],
+        ["19.5.0", "2024-02-15"], ["19.5.1", "2024-02-15"], ["19.5.2", "2024-02-15"], ["19.5.3", "2025-04-30"], ["19.5.4", "2025-04-30"],
+        ["20.0.0", "2024-08-31"], ["20.0.1", "2025-01-31"], ["20.0.2", "2026-09-30"], ["20.0.3", "2026-09-30"],
+        ["21.0.0", "2025-10-30"], ["21.0.1", "2026-03-31"], ["21.0.2", "2026-03-31"],
+        ["21.5.0", "2026-03-31"], ["21.5.1", "2027-05-31"], ["21.5.2", "2027-05-31"],
+        ["22.0.0", "2026-10-30"], ["22.0.1", "2027-03-31"], ["22.0.2", false], ["22.0.3", false], ["23.0.0", false]
+      ]
+    },
+    {
+      "name": "seqrite-endpoint-security", "label": "Seqrite Endpoint Security", "checked": "2027-01-01",
+      "link": "https://www.seqrite.com/end-of-product-life-announcements-information/",
+      "names": ["seqrite:endpoint_security", "seqrite:end_point_security", "seqrite:eps", "seqrite:endpoint_protection", "quickheal:seqrite_endpoint_security"],
+      "releases": [["7.5", "2024-06-08"], ["7.6", "2027-12-31"], ["8.0", "2026-03-01"], ["8.1", "2026-07-01"], ["8.2", "2026-07-01"]]
+    },
+    {
+      "name": "portainer", "label": "Portainer", "checked": "2027-01-01",
+      "link": "https://docs.portainer.io/start/lifecycle",
+      "names": ["portainer:portainer", "portainer:portainer_ce", "portainer:portainer_be"],
+      "releases": [
+        ["2.17", "2023-04-30"], ["2.18", "2023-08-31"], ["2.19", "2024-08-31"], ["2.20", "2024-08-31"], ["2.21", "2025-07-31"], ["2.22", "2024-10-31"],
+        ["2.23", "2024-11-30"], ["2.24", "2024-12-31"], ["2.25", "2025-01-31"], ["2.26", "2025-02-28"], ["2.27", "2026-01-31"], ["2.28", "2025-04-30"],
+        ["2.29", "2025-05-31"], ["2.30", "2025-06-30"], ["2.31", "2025-07-31"], ["2.32", "2025-08-31"], ["2.33", "2026-05-31"], ["2.34", "2025-10-31"],
+        ["2.35", "2025-11-30"], ["2.36", "2025-12-31"], ["2.37", "2026-01-31"], ["2.38", "2026-02-28"], ["2.39", "2026-11-30"], ["2.40", "2026-04-30"],
+        ["2.41", "2026-05-31"], ["2.42", "2026-06-30"], ["2.43", "2026-07-31"], ["2.44", "2026-08-31"], ["2.45", "2027-08-31"]
+      ]
+    },
+    {
+      "name": "n8n", "label": "n8n", "checked": "2027-01-01",
+      "link": "https://blog.n8n.io/n8n-v3-is-here/",
+      "names": ["n8n:n8n", "n8n_io:n8n"],
+      "releases": [["1", "2027-01-31"], ["2", "2027-12-01"], ["3", false]]
+    },
+    {
+      "name": "bookstack", "label": "BookStack", "checked": "2027-01-01",
+      "link": "https://codeberg.org/bookstack/bookstack/releases",
+      "names": ["bookstackapp:bookstack", "bookstack:bookstack"],
+      "releases": [["0", true], ["21", true], ["22", true], ["23", true], ["24", true], ["25", true]]
+    },
+    {
+      "name": "nginx-proxy-manager", "label": "Nginx Proxy Manager", "checked": "2027-01-01",
+      "link": "https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/SECURITY.md",
+      "names": ["jc21:nginx_proxy_manager", "nginxproxymanager:nginx_proxy_manager", "nginx_proxy_manager:nginx_proxy_manager"],
+      "releases": [
+        ["1", true], ["2.0", true], ["2.1", true], ["2.2", true], ["2.3", true], ["2.4", true], ["2.5", true], ["2.6", true], ["2.7", true], ["2.8", true],
+        ["2.9", true], ["2.10", true], ["2.11", true], ["2.12", true], ["2.13", true], ["2.14", true], ["2.15", true]
+      ]
+    },
+    {
+      "name": "uptime-kuma", "label": "Uptime Kuma", "checked": "2027-01-01",
+      "link": "https://github.com/louislam/uptime-kuma/blob/master/SECURITY.md",
+      "names": ["louislam:uptime_kuma", "uptime.kuma:uptime_kuma", "uptime_kuma:uptime_kuma"],
+      "releases": [["1", true]]
+    },
+    {
+      "name": "dashy", "label": "Dashy", "checked": "2027-01-01",
+      "link": "https://github.com/Lissy93/dashy/blob/master/.github/SECURITY.md",
+      "names": ["lissy93:dashy", "dashy:dashy"],
+      "releases": [["1", true], ["2", true], ["3", true]]
+    }
+  ]
+}
