@@ -167,8 +167,12 @@ def os_updates(api, uh):
     """After the real NVD download: latest Windows and macOS builds are known, and the API answers."""
     code, body = http(f"{api}/rest/v1/os_updates?select=system,label,released,cves&order=released.desc,system&limit=1000", headers=uh)
     rows = json.loads(body) if code == 200 else []
-    systems = sorted({r["system"] for r in rows})
-    rec(code == 200, "known Windows and macOS updates can be read", f"{len(rows)} updates, systems {systems}, newest {rows[:3]}")
+    top = {}
+    for r in rows:
+        key = [int(n) for n in re.findall(r"\d+", r["label"])]
+        if r["system"] not in top or key > top[r["system"]][0]:
+            top[r["system"]] = (key, f"{r['label']} {r['released']} {r['cves']} CVEs")
+    rec(code == 200, "known Windows and macOS updates can be read", f"{len(rows)} updates, latest: " + "; ".join(f"{s} = {v[1]}" for s, v in sorted(top.items())))
     code, _ = http(f"{api}/rest/v1/rpc/asset_os_updates", {}, headers=uh)
     rec(code == 200, "asset_os_updates answers a logged-in user", f"HTTP {code}")
     code, _ = http(f"{api}/rest/v1/rpc/refresh_os_updates", {}, headers=uh)
