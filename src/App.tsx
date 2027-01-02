@@ -75,7 +75,7 @@ const AdminProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   
   // Redirect to admin login if not authenticated or not admin
   if (!isAuthenticated || !isAdminAuthenticated) {
-    // Also happens for a moment on a fresh page load, so remember which page was asked for.
+    // The login page opens the requested page after the sign-in.
     return <Navigate to="/admin" replace state={{ from: location.pathname + location.search }} />;
   }
   

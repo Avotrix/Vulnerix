@@ -33,11 +33,13 @@ const session = { user: { id: "u1", email: "admin@x.test", user_metadata: {} }, 
 
 beforeEach(() => window.history.replaceState(null, "", "/admin/panel?tab=health"));
 
-it("for a signed-in admin", async () => {
+it("for a signed-in admin, without a detour through the login page", async () => {
   auth.session = session;
+  const visits = [vi.spyOn(window.history, "pushState"), vi.spyOn(window.history, "replaceState")];
   render(<App />);
   expect(await screen.findByRole("heading", { name: "System Health" }, { timeout: 5000 })).toBeInTheDocument();
   expect(window.location.search).toBe("?tab=health");
+  expect(visits.flatMap((v) => v.mock.calls).map((c) => c[2]).filter((url) => url === "/admin")).toEqual([]);
 });
 
 it("after signing in", async () => {
