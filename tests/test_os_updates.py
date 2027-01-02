@@ -39,8 +39,10 @@ class OsUpdates(PgServer):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        with open(f"{ROOT}/supabase/migrations/20270105000000_os_updates.sql", encoding="utf-8") as f:
-            migration = f.read()
+        migration = ""
+        for name in ("20270105000000_os_updates", "20270106000000_os_updates_fixes"):
+            with open(f"{ROOT}/supabase/migrations/{name}.sql", encoding="utf-8") as f:
+                migration += f.read()
         with cls.conn.cursor() as cur:
             cur.execute(BASE)
             cur.execute(migration)
@@ -137,6 +139,18 @@ class OsUpdates(PgServer):
         self.refresh()
         self.assertEqual(self.pc(ENT, "26100.7850"), "up_to_date")
 
+    def test_hotpatch_in_a_month_with_an_out_of_band_update(self):
+        """Builds of November and December 2026: normal 10248 and 10251, hotpatch 10185, 10187 and 10191."""
+        self.cve(53, win("26100.9999"), count=6)
+        self.cve(25, win("26100.10248"), count=6)
+        self.cve(23, win("26100.10251"))
+        self.refresh()
+        for build in ("26100.10185", "26100.10191"):
+            self.assertEqual(self.pc(ENT, build, edition="Enterprise"), "hotpatch")
+            self.assertEqual(self.pc(W11, build), "overdue", "Pro has no hotpatching")
+        self.assertEqual(self.pc(ENT, "26100.9999", edition="Enterprise"), "overdue")
+        self.assertEqual(self.pc(ENT, "26100.9900", edition="Enterprise"), "overdue", "missed December whatever it uses")
+
     def test_mac(self):
         self.cve(60, affected("Apple", "macOS", "15.7.2", "26.1"), affected("Apple", "iOS and iPadOS", "26.9"))
         self.cve(20, affected("Apple", "macOS", "26.2"))
@@ -156,6 +170,12 @@ class OsUpdates(PgServer):
         self.cve(60, win("26100.99999"))
         self.refresh()
         self.assertEqual(self.pc(W11, "26100.7623"), "up_to_date")
+
+    def test_late_cves_of_an_old_mac_update_do_not_hide_the_latest(self):
+        self.cve(40, affected("Apple", "macOS", "15.8.5"))
+        self.cve(5, affected("Apple", "macOS", "15.3"), count=6)
+        self.refresh()
+        self.assertEqual(self.pc("macOS Sequoia", "24D1", "15.3"), "overdue")
 
     def test_rejected_and_odd_entries(self):
         self.cve(9, win("26100.9000"), status="Rejected")
