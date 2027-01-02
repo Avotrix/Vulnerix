@@ -39,6 +39,9 @@ PRODUCTS = [
                         release("11-24h2-e", day(300)), release("11-24h2-iot-lts", day(3000))]),
     product("windows-server", [release("2012", day(-900)), release("2012-r2", day(-900)), release("2019", day(900))]),
     product("ubuntu", [release("24.04", day(900))], "cpe:2.3:o:canonical:ubuntu_linux"),
+    {**product("sharepoint", [release("2016", day(-100))]), "label": "Microsoft SharePoint", "aliases": ["mssharepoint"]},
+    {**product("kuma", [release("1", day(900))]), "label": "Kuma", "aliases": []},
+    {**product("veeam-one", [release("12", day(-10))]), "label": "Veeam ONE"},
     product("macos", [release("14", day(-100)), release("15", False)]),
 ]
 
@@ -64,6 +67,32 @@ class Parse(unittest.TestCase):
         for body in (feed(filler=10), b"<html>busy</html>", b'{"result": [{"name": "php"}]}', b'{"result": null}', b"[]"):
             with self.assertRaises(sd.FeedError):
                 sd.parse(body)
+
+    def test_extra_products(self):
+        def lines(d, slug):
+            return {r[1]: r[4:6] for r in d["cycles"] if r[0] == slug}
+        _, d = sd.parse(feed(), date(2027, 1, 2))
+        self.assertIn(("portainer|portainer", "portainer"), d["names"])
+        self.assertEqual(lines(d, "portainer")["2.24"], (True, date(2024, 12, 31)))
+        self.assertEqual(lines(d, "n8n"), {"1": (False, date(2027, 1, 31)), "2": (False, date(2027, 12, 1)), "3": (False, None)})
+        self.assertEqual(lines(d, "uptime-kuma"), {"1": (True, None)})
+        self.assertNotIn("3", lines(sd.parse(feed(), date(2027, 9, 1))[1], "n8n"), "a 'supported' nobody checked for months")
+        # endoflife.date wins as soon as it has the product, also under another name
+        PRODUCTS.append(product("portainer-ce", [release("2.24", True)], "cpe:2.3:a:portainer:portainer"))
+        try:
+            self.assertEqual(lines(sd.parse(feed())[1], "portainer"), {})
+        finally:
+            PRODUCTS.pop()
+
+    def test_extra_file_is_complete(self):
+        with open(f"{ROOT}/support_extra.json", encoding="utf-8") as f:
+            extra = json.load(f)["products"]
+        for p in extra:
+            with self.subTest(p["name"]):
+                self.assertTrue(p["link"].startswith("https://"))
+                self.assertLessEqual(date.fromisoformat(p["checked"]), TODAY)
+                self.assertEqual(len({c for c, _ in p["releases"]}), len(p["releases"]))
+                self.assertTrue(all(n.count(":") == 1 for n in p["names"]))
 
     def test_cpe_names(self):
         self.assertEqual(sd.cpe_name("cpe:2.3:a:notepad-plus-plus:notepad\\+\\+"), ("notepad-plus-plus", "notepad++"))
@@ -94,6 +123,8 @@ class Sql(PgServer):
         super().setUpClass()
         with open(f"{ROOT}/supabase/migrations/20270102000000_support_dates.sql", encoding="utf-8") as f:
             migration = f.read()
+        with open(f"{ROOT}/supabase/migrations/20270104000000_support_names.sql", encoding="utf-8") as f:
+            migration += f.read()
         with cls.conn.cursor() as cur:
             cur.execute(BASE)
             cur.execute(migration)
@@ -151,6 +182,23 @@ class Sql(PgServer):
     def test_uses_names_learned_from_cve_data(self):
         self.rows("INSERT INTO vendor_product_map VALUES ('the_php_group|php', 'php|php') RETURNING 1")
         self.assertEqual(self.product("The PHP Group", "PHP", "8.2.1"), ("ended", "8.2"))
+
+    def test_finds_full_names_and_swapped_fields(self):
+        for args, want in {
+            ("Microsoft", "SharePoint", "2016"): ("ended", "2016"),
+            ("Microsoft", "SharePoint Server", "2016"): ("ended", "2016"),
+            ("Microsoft", "Microsoft SharePoint", "2016"): ("ended", "2016"),
+            ("Veeam", "ONE", "12.1"): ("ended", "12"),
+            ("Veeam", "Veeam ONE", "12.1"): ("ended", "12"),
+            ("Kuma", "Kuma", "1.2"): ("supported", "1"),
+            ("node.js", "nodejs", "10.1"): ("ended", "10"),   # vendor and product swapped
+            ("Uptime", "Kuma", "1.5"): ("ended", "1"),
+            ("acme", "Kuma", "1.2"): (None, None),       # someone else's product with the same name
+            ("acme", "PHP", "8.2.1"): (None, None),
+            ("", "Microsoft SharePoint", "2016"): ("ended", "2016"),
+        }.items():
+            with self.subTest(args):
+                self.assertEqual(self.product(*args), want)
 
     def test_operating_systems(self):
         for args, want in {

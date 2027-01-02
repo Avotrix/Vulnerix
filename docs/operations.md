@@ -47,6 +47,7 @@ If a run fails, stays incomplete, or does not happen (about two runs missed), ad
 | Re-deploy the edge functions | Linux `sudo bash deploy-functions.sh`, Windows `.\deploy-functions.ps1` |
 | Update the exploit data now | Linux `sudo .venv/bin/python threat_intel.py --force`, Windows `.venv\Scripts\python threat_intel.py --force` |
 | Update the end-of-support dates now | Linux `sudo .venv/bin/python support_dates.py --force`, Windows `.venv\Scripts\python support_dates.py --force` |
+| Add an end-of-support date that endoflife.date does not have | add it to `support_extra.json`, with a link to the maker's page, and run the command above. An upgrade replaces the file, so please also open an issue or pull request |
 | Turn the exploit data download off | set `THREAT_INTEL="off"` in the app `.env` |
 | Load older CVE years | set `NVD_START_YEAR` in the app `.env`, then run Linux `sudo .venv/bin/python nvd_fetcher.py`, Windows `.venv\Scripts\python nvd_fetcher.py` |
 
