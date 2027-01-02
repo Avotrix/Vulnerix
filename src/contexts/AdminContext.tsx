@@ -15,7 +15,10 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const { user, isAuthenticated } = useAuth();
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
-  const [isAdminLoading, setIsAdminLoading] = useState(true);
+  // The account the values below are for (null = nobody signed in). Until it is the current one, the admin status is
+  // not known: saying "not an admin" in between sent admins away from the page they had opened.
+  const [checkedUser, setCheckedUser] = useState<string | null | undefined>(undefined);
+  const isAdminLoading = checkedUser !== (user?.id ?? null);
   const [canUseAssets, setCanUseAssets] = useState<boolean | null>(null);
 
   // Check admin status from database when user changes
@@ -24,7 +27,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       if (!user || !isAuthenticated) {
         setIsAdminAuthenticated(false);
         setCanUseAssets(null);
-        setIsAdminLoading(false);
+        setCheckedUser(null);
         return;
       }
 
@@ -51,7 +54,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         console.error('Admin check failed:', err);
         setIsAdminAuthenticated(false);
       } finally {
-        setIsAdminLoading(false);
+        setCheckedUser(user.id);
       }
     };
 
