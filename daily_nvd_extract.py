@@ -519,6 +519,7 @@ def main():
     except Exception as _e:
         print(f"[Daily NVD] log write failed: {_e}")
     refresh_name_map(conn, "Daily NVD")
+    download_status.refresh_os_updates(conn, "Daily NVD")
     conn.close()
     print(f"\n[Daily NVD] Done. {total} CVE(s) inserted/updated this run "
           f"({len(seen_ids)} unique cve_ids processed).")

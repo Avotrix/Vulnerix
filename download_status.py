@@ -42,6 +42,19 @@ def connect():
                             password=os.getenv("POSTGRES_PASSWORD", ""), connect_timeout=10)
 
 
+def refresh_os_updates(conn, tag):
+    """Learns the latest Windows and macOS builds from the CVE data just stored (SQL refresh_os_updates)."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT public.refresh_os_updates();")
+            n = cur.fetchone()[0]
+        conn.commit()
+        print(f"[{tag}] Windows and macOS updates refreshed: {n} known updates.")
+    except Exception as e:
+        conn.rollback()
+        print(f"[{tag}] Windows and macOS updates refresh skipped: {e}")
+
+
 def record(source, problem):
     """problem: text for the admins, or None when the download is complete. Never raises."""
     try:

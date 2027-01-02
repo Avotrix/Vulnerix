@@ -4,7 +4,10 @@ import { AlertTriangle, ArrowLeft, Download, Loader2, RefreshCw, Search, ShieldA
 import { ExploitBadges } from "@/components/ExploitBadges";
 import { useThreatIntel } from "@/hooks/useFixFirst";
 import { SupportBadge } from "@/components/SupportBadge";
+import { OsUpdateBadge } from "@/components/OsUpdateBadge";
+import { MissingOsUpdates } from "@/components/MissingOsUpdates";
 import { useAssetOsSupport, useAssetSoftwareSupport } from "@/hooks/useSupport";
+import { useOsUpdates } from "@/hooks/useOsUpdates";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +110,7 @@ const AssetDetail = () => {
   const vulnCveIds = useMemo(() => vulns.flatMap((v) => (v.cve_match ? [v.cve_match] : [])), [vulns]);
   const threatIntel = useThreatIntel(vulnCveIds);
   const osSupport = useAssetOsSupport().data;
+  const osUpdate = useOsUpdates().data?.find((u) => u.agent_id === agentId);
   const { data: softwareSupport = [] } = useAssetSoftwareSupport(agentId);
   const supportOf = useMemo(() => new Map(softwareSupport.map((s) => [`${s.software_name}|${s.version}`, s])), [softwareSupport]);
 
@@ -349,6 +353,7 @@ const AssetDetail = () => {
             <div className="rounded-lg border border-border bg-background p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               <div>
                 <Field label="OS" value={a.os_name} />
+                <div className="mb-1"><OsUpdateBadge update={osUpdate} /></div>
                 <SupportBadge support={osSupport?.length ? osSupport.find((s) => s.agent_id === a.id) ?? null : undefined} />
               </div>
               <Field label={isLinux ? "Kernel" : "Build"} value={a.os_build} />
@@ -415,7 +420,8 @@ const AssetDetail = () => {
             </p>
           </TabsContent>
 
-          <TabsContent value="hotfixes">
+          <TabsContent value="hotfixes" className="space-y-4">
+            {osUpdate && <MissingOsUpdates update={osUpdate} />}
             <div className="rounded-lg border border-border bg-background">
               <Table>
                 <TableHeader>

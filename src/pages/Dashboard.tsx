@@ -14,6 +14,7 @@ import { getCertInToggle, setCertInToggle } from "@/lib/storage";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { FixFirstCard } from "@/components/FixFirstCard";
 import { SupportCard } from "@/components/SupportCard";
+import { OsUpdatesCard } from "@/components/OsUpdatesCard";
 import { DownloadWarning } from "@/components/DownloadWarning";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -344,6 +345,8 @@ const Dashboard = () => {
         <FixFirstCard limit={5} />
 
         <SupportCard />
+
+        <OsUpdatesCard />
 
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

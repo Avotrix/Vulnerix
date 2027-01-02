@@ -163,6 +163,18 @@ def support_dates(api, uh):
         rec(code == 200, f"{fn} answers a logged-in user", f"HTTP {code}")
 
 
+def os_updates(api, uh):
+    """After the real NVD download: latest Windows and macOS builds are known, and the API answers."""
+    code, body = http(f"{api}/rest/v1/os_updates?select=system,label,released,cves&order=released.desc,system&limit=1000", headers=uh)
+    rows = json.loads(body) if code == 200 else []
+    systems = sorted({r["system"] for r in rows})
+    rec(code == 200, "known Windows and macOS updates can be read", f"{len(rows)} updates, systems {systems}, newest {rows[:3]}")
+    code, _ = http(f"{api}/rest/v1/rpc/asset_os_updates", {}, headers=uh)
+    rec(code == 200, "asset_os_updates answers a logged-in user", f"HTTP {code}")
+    code, _ = http(f"{api}/rest/v1/rpc/refresh_os_updates", {}, headers=uh)
+    rec(code in (401, 403, 404), "a normal user cannot start the refresh", f"HTTP {code}")
+
+
 def downloads(api, uh, anon_headers):
     """Runs both daily downloads against the real NVD and CERT-In sites and reads the state the admin sees."""
     app = Path(sys.executable).parents[2]
@@ -261,6 +273,7 @@ def main():
         rec(limit == 25, "Free plan allows 25 assets", f"HTTP {code}, limit {limit}")
         support_dates(api, uh)
         downloads(api, uh, {**h, "Authorization": f"Bearer {anon}"})
+        os_updates(api, uh)
         linux_agent(api, uh)
         mac_agent(api, uh)
         windows_agent(api, uh)

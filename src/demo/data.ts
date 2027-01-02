@@ -3,6 +3,7 @@
 // numbers checked on cert-in.org.in). Only the "last modified" dates are moved, so the demo always looks current.
 // Exploit data (epss, kev) is from EPSS by FIRST and the CISA KEV catalog, as of EXPLOIT_DATA_DATE.
 import { tierOf } from "@/lib/fixFirst";
+import type { MissingOsCve } from "@/lib/osUpdates";
 import cves from "./cves.json";
 
 export type Row = Record<string, unknown>;
@@ -107,21 +108,21 @@ const LIBSSL: Software = { name: "libssl3t64", version: "3.0.13", publisher: "Li
 
 type Os = "win11" | "server" | "mac" | "ubuntu";
 const OS: Record<Os, Row> = {
-  win11: { os_name: "Microsoft Windows 11 Pro", os_build: "26100", os_display_version: "24H2", os_edition: "Professional", manufacturer: "Dell Inc.", model: "Latitude 5450", cpu: "Intel(R) Core(TM) Ultra 5 135U", cpu_cores: 12, logical_processors: 14, total_memory_bytes: 16 * 1024 ** 3 },
-  server: { os_name: "Microsoft Windows Server 2022 Standard", os_build: "20348", os_display_version: "21H2", os_edition: "ServerStandard", manufacturer: "HPE", model: "ProLiant DL360 Gen11", cpu: "Intel(R) Xeon(R) Silver 4410Y", cpu_cores: 12, logical_processors: 24, total_memory_bytes: 64 * 1024 ** 3 },
+  win11: { os_name: "Microsoft Windows 11 Pro", os_build: "26100.7623", os_display_version: "24H2", os_edition: "Professional", manufacturer: "Dell Inc.", model: "Latitude 5450", cpu: "Intel(R) Core(TM) Ultra 5 135U", cpu_cores: 12, logical_processors: 14, total_memory_bytes: 16 * 1024 ** 3 },
+  server: { os_name: "Microsoft Windows Server 2022 Standard", os_build: "20348.4648", os_display_version: "21H2", os_edition: "ServerStandard", manufacturer: "HPE", model: "ProLiant DL360 Gen11", cpu: "Intel(R) Xeon(R) Silver 4410Y", cpu_cores: 12, logical_processors: 24, total_memory_bytes: 64 * 1024 ** 3 },
   mac: { os_name: "macOS Sequoia", os_build: "24F74", os_display_version: "15.5", manufacturer: "Apple Inc.", model: "MacBook Air (M3)", cpu: "Apple M3", cpu_cores: 8, logical_processors: 8, total_memory_bytes: 16 * 1024 ** 3 },
   ubuntu: { os_name: "Ubuntu 24.04 LTS", os_build: "6.8.0-31-generic", os_display_version: "24.04", manufacturer: "VMware, Inc.", model: "VMware Virtual Platform", cpu: "Intel(R) Xeon(R) Silver 4410Y", cpu_cores: 4, logical_processors: 4, total_memory_bytes: 8 * 1024 ** 3 },
 };
 const LATEST_AGENT: Record<string, string> = { windows: "1.0.3", macos: "1.0.0", linux: "1.0.0" };
 
 /** seen: days since the last contact, 0 = online now. */
-type Pc = { host: string; client: number; os: Os; user: string; seen: number; agent?: string; retired?: boolean; software: Software[] };
+type Pc = { host: string; client: number; os: Os; user: string; seen: number; agent?: string; build?: string; retired?: boolean; software: Software[] };
 export const PCS: Pc[] = [
   { host: "DEMO-MFG-PC01", client: 0, os: "win11", user: "DEMO\\asha", seen: 0, software: [CHROME, WINRAR, SEVENZIP, NPP, VCREDIST, DOTNET, ERP] },
-  { host: "DEMO-MFG-PC02", client: 0, os: "win11", user: "DEMO\\ravi", seen: 0, agent: "1.0.2", software: [CHROME, PUTTY, GIT, NPP, VCREDIST] },
+  { host: "DEMO-MFG-PC02", client: 0, os: "win11", user: "DEMO\\ravi", seen: 0, agent: "1.0.2", build: "26100.7171", software: [CHROME, PUTTY, GIT, NPP, VCREDIST] },
   { host: "DEMO-MFG-SRV01", client: 0, os: "server", user: "DEMO\\svc-backup", seen: 0, software: [SEVENZIP, NPP, PUTTY, VCREDIST, DOTNET] },
   { host: "demo-mfg-web01", client: 0, os: "ubuntu", user: "ubuntu", seen: 0, software: [SSHD, SUDO, CURL, LIBSSL, REDIS] },
-  { host: "DEMO-CLINIC-FRONTDESK", client: 1, os: "win11", user: "CLINIC\\reception", seen: 0, software: [CHROME, WINRAR, VCREDIST, ERP] },
+  { host: "DEMO-CLINIC-FRONTDESK", client: 1, os: "win11", user: "CLINIC\\reception", seen: 0, build: "26100.6899", software: [CHROME, WINRAR, VCREDIST, ERP] },
   { host: "demo-clinic-db01", client: 1, os: "ubuntu", user: "ubuntu", seen: 0, software: [SSHD, SUDO, POSTGRES, CURL, LIBSSL] },
   { host: "Demo-Finance-MacBook", client: 2, os: "mac", user: "meera", seen: 2, software: [CHROME] },
   { host: "DEMO-FIN-OLD-PC", client: 2, os: "win11", user: "FINANCE\\temp", seen: 41, retired: true, software: [CHROME, SEVENZIP] },
@@ -141,7 +142,7 @@ const agents = (): Row[] =>
     part_of_domain: pc.user.includes("\\"), logged_on_user: pc.user, time_zone: "India Standard Time",
     last_ip: "203.0.113.10", ip_primary: `10.0.${pc.client + 1}.${20 + i}`, collection_errors: null,
     enrolled_at: ago(120 - i), last_seen_at: lastSeen(pc), last_inventory_at: lastSeen(pc), inventory_requested: false,
-    heartbeat_interval_s: 900, inventory_interval_s: 86400, ...OS[pc.os],
+    heartbeat_interval_s: 900, inventory_interval_s: 86400, ...OS[pc.os], ...(pc.build && { os_build: pc.build }),
   }));
 
 const perPc = (make: (s: Software, agent_id: string, i: number, pc: Pc) => Row[]) => (): Row[] =>
@@ -234,6 +235,30 @@ const supportStatus = (key: string): Row => {
   return { status: days < -1 ? "ended" : days <= 90 ? "soon" : "supported", label, cycle, ends_on, extended_until: null, link: `https://endoflife.date/${slug}` };
 };
 
+// ---- Missing Windows and macOS updates (fixed builds as stated in the CVEs) ----
+const OS_CVES: (Pick<MissingOsCve, "cve_id" | "released" | "severity" | "cvss_score" | "description"> & { fixed: Partial<Record<Os, string>> })[] = [
+  { cve_id: "CVE-2026-20805", released: "2026-01-13", severity: "MEDIUM", cvss_score: 5.5, fixed: { win11: "26100.7623", server: "20348.4648" },
+    description: "Exposure of sensitive information to an unauthorized actor in Desktop Window Manager allows an authorized attacker to disclose information locally." },
+  { cve_id: "CVE-2025-62215", released: "2025-11-11", severity: "HIGH", cvss_score: 7, fixed: { win11: "26100.7171", server: "20348.4405" },
+    description: "Concurrent execution using shared resource with improper synchronization ('race condition') in Windows Kernel allows an authorized attacker to elevate privileges locally." },
+  { cve_id: "CVE-2025-43300", released: "2025-08-21", severity: "CRITICAL", cvss_score: 10, fixed: { mac: "15.6.1" },
+    description: "An out-of-bounds write issue was addressed with improved bounds checking. Processing a malicious image file may result in memory corruption." },
+];
+const osInstalled = (pc: Pc) => String(pc.os === "mac" ? OS.mac.os_display_version : pc.build ?? OS[pc.os].os_build);
+const osMissing = (pc: Pc): MissingOsCve[] =>
+  OS_CVES.flatMap(({ fixed, ...c }) =>
+    fixed[pc.os] && osInstalled(pc).localeCompare(fixed[pc.os]!, "en", { numeric: true }) < 0 ? [{ ...c, fixed_in: fixed[pc.os]!, kev: true, kev_ransomware: false }] : []);
+const osUpdates = (): Row[] =>
+  PCS.flatMap((pc, i) => {
+    if (pc.retired || pc.os === "ubuntu") return [];
+    const missing = osMissing(pc);
+    return [{
+      agent_id: pcId(i), status: missing.length ? "overdue" : "up_to_date", reason: null, installed: osInstalled(pc),
+      latest: OS_CVES.find((c) => c.fixed[pc.os])?.fixed[pc.os] ?? null, since: missing.map((c) => c.released).sort()[0] ?? null,
+      cves: missing.length, exploited: missing.length,
+    }];
+  });
+
 /** Tables the demo can read. Rows are built on every read, so "online" and "2 days ago" stay true. */
 export const TABLES: Record<string, () => Row[]> = {
   tech_stack: techStack,
@@ -259,6 +284,8 @@ export const FUNCTIONS: Record<string, (args: Row) => unknown> = {
   fix_first_candidates: fixFirstCandidates,
   tech_stack_support: () => techStack().map((t) => ({ ...t, product: t.product_name, ...supportStatus(String(t.product_name)) })),
   asset_os_support: () => PCS.map((pc, i) => ({ agent_id: pcId(i), ...supportStatus(pc.os) })).filter((s: Row) => s.status),
+  asset_os_updates: osUpdates,
+  asset_os_missing_cves: ({ p_agent_id }) => PCS.flatMap((pc, i) => (pcId(i) === p_agent_id ? osMissing(pc) : [])),
   asset_software_support: ({ p_agent_id }) => {
     const pc = PCS.find((_, i) => pcId(i) === p_agent_id);
     return pc && pc.os !== "ubuntu" && pc.software.includes(CHROME) ? [{ software_name: CHROME.name, version: CHROME.version, ...supportStatus("Chrome") }] : [];
