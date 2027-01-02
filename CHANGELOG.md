@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** a link to a page of the Admin panel, such as "Open System Health" in the failed download mail, opened the admin overview instead. It now opens the right page, also after signing in.
+
 ## v3.4.1 (January 2027)
 
 Vulnerix v3.4.1 recognises more products when it checks which ones no longer get security updates.

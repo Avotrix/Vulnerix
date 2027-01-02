@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Lock, Mail, Shield, ArrowLeft } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,8 @@ import vulnerixLogo from "@/assets/vulnerix-logo.png";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
+  // The admin page that was asked for, for example from a link in a mail
+  const target: string = useLocation().state?.from ?? '/admin/panel';
   const { login, verifyLoginCode, isAuthenticated } = useAuth();
   const { isAdminAuthenticated, isAdminLoading, checkAdminStatus } = useAdmin();
   const { toast } = useToast();
@@ -27,9 +29,9 @@ const AdminLogin = () => {
   // If already authenticated as admin, redirect to panel
   useEffect(() => {
     if (isAuthenticated && isAdminAuthenticated && !isAdminLoading) {
-      navigate('/admin/panel');
+      navigate(target);
     }
-  }, [isAuthenticated, isAdminAuthenticated, isAdminLoading, navigate]);
+  }, [isAuthenticated, isAdminAuthenticated, isAdminLoading, navigate, target]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,7 +67,7 @@ const AdminLogin = () => {
           title: "Admin Access Granted",
           description: "Welcome to the Admin Control Panel.",
         });
-        navigate('/admin/panel');
+        navigate(target);
       } else {
         toast({
           title: "Access Denied",

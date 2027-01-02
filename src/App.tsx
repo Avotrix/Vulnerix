@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AdminProvider, useAdmin } from "@/contexts/AdminContext";
@@ -62,6 +62,7 @@ const LandingRoute = () => {
 const AdminProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAdminAuthenticated, isAdminLoading } = useAdmin();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const location = useLocation();
   
   // Show loading while checking auth and admin status
   if (authLoading || isAdminLoading) {
@@ -74,7 +75,8 @@ const AdminProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   
   // Redirect to admin login if not authenticated or not admin
   if (!isAuthenticated || !isAdminAuthenticated) {
-    return <Navigate to="/admin" replace />;
+    // Also happens for a moment on a fresh page load, so remember which page was asked for.
+    return <Navigate to="/admin" replace state={{ from: location.pathname + location.search }} />;
   }
   
   return <>{children}</>;
