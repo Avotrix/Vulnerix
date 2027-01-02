@@ -3,6 +3,7 @@
 import type { Workbook } from "exceljs";
 import { supabase } from "@/integrations/supabase/client";
 import { Agent, AssetVuln, InstalledSoftware, SoftwareScan, agentPlatform, assetsApi, isAgentOnline, platformLabel } from "./assetsApi";
+import { OS_UPDATE_LABEL, type OsUpdate } from "./osUpdates";
 import { chunkJoin, fileSafe, fileStamp, groupVulns, safeCell, severityCounts } from "./reportData";
 
 type Row = Record<string, unknown>;
@@ -152,7 +153,7 @@ export async function downloadAssetSoftwareReport(a: Agent, client: string, soft
 }
 
 /** Issue #37: every asset in `agents` with its software and vulnerabilities, in one workbook. */
-export async function downloadFullReport(agents: Agent[], tenantName: Record<string, string>, clientLabel: string, onProgress?: (done: number, total: number) => void) {
+export async function downloadFullReport(agents: Agent[], tenantName: Record<string, string>, clientLabel: string, osUpdates: Map<string, OsUpdate>, onProgress?: (done: number, total: number) => void) {
   const assets: Row[] = [];
   const software: Row[] = [];
   const grouped: Row[] = [];
@@ -164,6 +165,7 @@ export async function downloadFullReport(agents: Agent[], tenantName: Record<str
     const base = { hostname: a.hostname || a.id, client: tenantName[a.tenant_id] || "" };
     const linux = isLinux(a);
     const c = severityCounts(vulns);
+    const update = osUpdates.get(a.id);
     all.push(...vulns);
     assets.push({
       ...base,
@@ -171,6 +173,10 @@ export async function downloadFullReport(agents: Agent[], tenantName: Record<str
       online: isAgentOnline(a) ? "yes" : "no",
       platform: platformLabel(agentPlatform(a.os_name)),
       os: [a.os_name, a.os_display_version || a.os_build].filter(Boolean).join(" "),
+      os_update: update ? OS_UPDATE_LABEL[update.status] : null,
+      os_installed: update?.installed,
+      os_latest: update?.latest,
+      os_since: update?.since,
       agent_version: a.agent_version,
       ip: a.ip_primary || a.last_ip,
       user: a.logged_on_user,
@@ -220,6 +226,10 @@ export async function downloadFullReport(agents: Agent[], tenantName: Record<str
     { header: "Online", key: "online", width: 8 },
     { header: "Platform", key: "platform", width: 9 },
     { header: "Operating system", key: "os", width: 32 },
+    { header: "System updates", key: "os_update", width: 17 },
+    { header: "Installed build", key: "os_installed", width: 14 },
+    { header: "Latest build", key: "os_latest", width: 14 },
+    { header: "Update missing since", key: "os_since", width: 19 },
     { header: "Agent version", key: "agent_version", width: 10 },
     { header: "IP", key: "ip", width: 15 },
     { header: "Logged-on user", key: "user", width: 18 },

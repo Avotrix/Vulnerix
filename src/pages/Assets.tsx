@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Download, Loader2, Monitor, Plus, Search } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import AddAssetModal from "@/components/modals/AddAssetModal";
 import WhatsNewDialog from "@/components/modals/WhatsNewDialog";
 import { Badge } from "@/components/ui/badge";
 import { SupportBadge } from "@/components/SupportBadge";
+import { OsUpdateBadge } from "@/components/OsUpdateBadge";
 import { useAssetOsSupport } from "@/hooks/useSupport";
+import { useOsUpdates } from "@/hooks/useOsUpdates";
+import { OS_UPDATE_LABEL } from "@/lib/osUpdates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,6 +48,12 @@ const Assets = () => {
   const [search, setSearch] = useState("");
   const { data: osSupport = [] } = useAssetOsSupport();
   const osSupportOf = useMemo(() => new Map(osSupport.map((s) => [s.agent_id, s])), [osSupport]);
+  const { data: osUpdates = [] } = useOsUpdates();
+  const osUpdateOf = useMemo(() => new Map(osUpdates.map((u) => [u.agent_id, u])), [osUpdates]);
+  const [params, setParams] = useSearchParams();
+  const updates = params.get("updates") ?? "all";
+  const setUpdates = (v: string) =>
+    setParams((p) => { if (v === "all") p.delete("updates"); else p.set("updates", v); return p; }, { replace: true });
   const [addOpen, setAddOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -74,6 +83,7 @@ const Assets = () => {
 
   const rows = agents.filter((a) => {
     if (client !== "all" && a.tenant_id !== client) return false;
+    if (updates !== "all" && osUpdateOf.get(a.id)?.status !== updates) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return [a.hostname, a.os_name, a.os_build, a.logged_on_user, a.ip_primary].some((v) => (v || "").toLowerCase().includes(q));
@@ -84,7 +94,7 @@ const Assets = () => {
     setReportProgress(`0/${rows.length}`);
     try {
       const label = client === "all" ? "All clients" : tenantName[client] || client;
-      await downloadFullReport(rows, tenantName, label, (d, t) => setReportProgress(`${d}/${t}`));
+      await downloadFullReport(rows, tenantName, label, osUpdateOf, (d, t) => setReportProgress(`${d}/${t}`));
     } catch (e) {
       toast({ title: "Report failed", description: (e as Error).message, variant: "destructive" });
     } finally {
@@ -141,6 +151,17 @@ const Assets = () => {
               ))}
             </SelectContent>
           </Select>
+          <Select value={updates} onValueChange={setUpdates}>
+            <SelectTrigger className="w-full sm:w-56" aria-label="System updates">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All system updates</SelectItem>
+              {Object.entries(OS_UPDATE_LABEL).map(([status, label]) => (
+                <SelectItem key={status} value={status}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <div className="relative max-w-md flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input className="pl-9" placeholder="Search hostname, OS, user, IP" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -154,7 +175,7 @@ const Assets = () => {
         ) : rows.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
             <Monitor className="h-10 w-10 mx-auto mb-3" />
-            No assets yet. Use Add Asset to enroll a PC.
+            {agents.length > 0 ? "No assets match the filters." : "No assets yet. Use Add Asset to enroll a PC."}
           </div>
         ) : (
           <div className="rounded-lg border border-border bg-background">
@@ -182,14 +203,20 @@ const Assets = () => {
                         <div className="md:hidden mt-1 text-xs font-normal text-muted-foreground">
                           <div>{tenantName[a.tenant_id] || "—"}</div>
                           <div>{a.os_name || "—"}</div>
-                          <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
+                          <div className="flex flex-wrap gap-x-2 gap-y-1">
+                            <OsUpdateBadge update={osUpdateOf.get(a.id)} />
+                            <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
+                          </div>
                           <div>Seen {a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "never"}</div>
                         </div>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{tenantName[a.tenant_id] || "—"}</TableCell>
                       <TableCell className="hidden md:table-cell">
                         <div>{[a.os_name, a.os_build].filter(Boolean).join(" build ") || "—"}</div>
-                        <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
+                        <div className="flex flex-wrap gap-x-2 gap-y-1">
+                          <OsUpdateBadge update={osUpdateOf.get(a.id)} />
+                          <SupportBadge support={osSupportOf.get(a.id)} problemsOnly plain />
+                        </div>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{counts[a.id] ?? 0}</TableCell>
                       <TableCell>{(vulnCounts[a.id] ?? 0) > 0 ? <Badge variant="destructive">{vulnCounts[a.id]}</Badge> : 0}</TableCell>

@@ -24,7 +24,7 @@ export type ProductSupport = { id: string; org_name: string | null; vendor: stri
 );
 export type KnownSupport = Extract<ProductSupport, Support>;
 
-const rpcAll = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T[]> => {
+export const rpcAll = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T[]> => {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db.rpc(name, args).range(from, from + PAGE - 1);

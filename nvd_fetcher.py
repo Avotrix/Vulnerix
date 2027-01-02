@@ -13,6 +13,8 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import download_status
+
 try:
     import requests
 except ImportError:
@@ -412,6 +414,7 @@ def main():
         time.sleep(RATE_LIMIT_DELAY)
 
     refresh_name_map(conn, "NVD Fetcher")
+    download_status.refresh_os_updates(conn, "NVD Fetcher")
     conn.close()
     print(f"\n[NVD Fetcher] Done. {total_inserted} CVEs upserted into 'nvd_cves'.")
     if INCOMPLETE:

@@ -36,6 +36,27 @@ The kernel (`linux-image-*` and the other kernel packages) is not matched: upstr
 
 **Network:** each Linux scan sends the package names, versions and the distribution release (for example `Ubuntu:24.04:LTS`) to `api.osv.dev`; no hostname, IP address, user or client name. If `api.osv.dev` cannot be reached, the NVD result is kept unchanged.
 
+## Windows and macOS updates
+
+Every Windows PC (Windows 10, Windows Server 2016 and newer) and every Mac has a label on the Assets page and on its own page:
+
+| Label | Meaning |
+| --- | --- |
+| Up to date | It has the latest known security update for its Windows or macOS version |
+| Update available | A newer security update came out less than 14 days ago |
+| Update overdue | A missed security update is 14 or more days old |
+| Can't tell | Not enough data; point at the label to see why |
+
+The PC's page (Hotfixes or macOS updates tab) shows the installed and the latest build and the CVEs that the missing updates fix. These CVEs are **not** part of the vulnerability counts or the alert mails. The dashboard counts overdue PCs, and the Excel report has the same columns. 14 days is the limit of the UK [Cyber Essentials](https://www.ncsc.gov.uk/files/cyber-essentials-requirements-for-it-infrastructure-v3-3.pdf) scheme for serious fixes.
+
+**Where it comes from:** Microsoft and Apple state in each CVE which build fixes it. Vulnerix reads this from the daily NVD download, so nothing else is contacted and agents do not change. An update is known after the first download that has its CVEs, usually a day or so after it came out.
+
+**Limits:**
+
+- Only security updates count, not optional or feature updates. For a Windows or macOS version without security updates, see the "Support ended" label.
+- Windows 11 Enterprise and Education (24H2 and newer) and Windows Server (2025, and 2022 Azure Edition) can use hotpatching, which has its own build numbers. When that could explain the difference, the label is "Can't tell".
+- Versions with no CVEs in your database yet are "Can't tell". This depends on the first year you chose for the NVD download.
+
 ## End of support
 
 An operating system, or a program on Windows and macOS, that no longer gets security updates is labelled "Support ended", and "Support ends in N days" in the last 90 days. The dates come from [endoflife.date](https://endoflife.date) and, for a few products, from the maker's own page; the label links to the source. Programs that are not labelled may simply have no data there.
