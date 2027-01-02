@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { TechStack, mapDbTechStack } from '@/lib/mockData';
+import { fetchAll } from '@/lib/assetsApi';
 
 // =============================================
 // TYPES
@@ -451,17 +452,17 @@ export const useTechStackResults = () => {
 
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
+      // All pages: one response holds at most 1000 rows, which would leave out older critical CVEs.
+      const data = await fetchAll<Record<string, unknown>>(() => supabase
         .from('tech_stack_results')
         .select('*')
         .eq('email_id', user.email)
-        .order('last_modified', { ascending: false });
-
-      if (error) throw error;
+        .order('last_modified', { ascending: false })
+        .order('id'));
 
       // Merge NVD + CERT-IN entries for the same CVE into a single advisory.
       // NVD is the primary data source; CERT-IN data is attached as supplementary fields.
-      const merged = mergeAdvisories(data || []);
+      const merged = mergeAdvisories(data);
       const transformed = merged.map(item => transformAdvisory(item));
       setResults(transformed);
       setError(null);
